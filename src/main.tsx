@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Flower2, Heart, Menu, MessageCircle, Search, Sparkles, UserRound, X, Gem, Droplets, Wind } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Flower2, Heart, Menu, MessageCircle, Search, Sparkles, X, Gem, Droplets, Wind } from 'lucide-react'
 import { Bottle, HeroScene } from './Bottle'
 import { Admin } from './Admin'
 import { initial, localRead, localWrite, loadStore, supabase, saveActivity, whatsapp, money, type Product, type Store, type Activity } from './data'
@@ -51,7 +51,7 @@ function Header({store,count}:{store:Store;count:number}){
  <Link to="/#our-story" onClick={()=>setMenu(false)}>Our Story</Link>
  </nav>
  <div className="nav-actions"><Link className="icon-button" to="/wishlist" aria-label="Wishlist"><Heart size={20}/>{count>0&&<span className="count">{count}</span>}</Link>
- <Link className="icon-button admin-link" to="/admin" aria-label="Admin dashboard" title="Admin dashboard"><UserRound size={20}/></Link>
+
  <button className="icon-button menu-toggle" onClick={()=>setMenu(!menu)} aria-label="Toggle menu">{menu?<X size={22}/>:<Menu size={22}/>}</button></div>
  </div></header></>
 }
@@ -149,8 +149,9 @@ function OfferPopup({store,ready}:{store:Store;ready:boolean}){
  <Link className="gold-button" onClick={close} to={offer.productId?'/product/'+encodeURIComponent(offer.productId):'/collection'}>{offer.action||'Explore collection'} <ArrowRight size={16}/></Link></div>
  </div></div>
 }
-function Footer(){return <footer><div className="footer-inner"><div><span className="footer-brand">Yashora Perfumes</span><p>Luxury in Every Spray.</p></div><div className="footer-links"><Link to="/collection">Collection</Link><a href={whatsapp()} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={14}/></a><Link to="/admin">Admin</Link></div></div><div className="copyright">© {new Date().getFullYear()} Yashora Perfumes · India</div></footer>}
+function Footer(){return <footer><div className="footer-inner"><div><span className="footer-brand">Yashora Perfumes</span><p>Luxury in Every Spray.</p></div><div className="footer-links"><Link to="/collection">Collection</Link><a href={whatsapp()} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={14}/></a></div></div><div className="copyright">© {new Date().getFullYear()} Yashora Perfumes · India</div></footer>}
 createRoot(document.getElementById('root')!).render(<App/>)
+
 
 
 
