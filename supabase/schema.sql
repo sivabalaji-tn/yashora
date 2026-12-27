@@ -95,18 +95,18 @@ drop policy if exists "Record product activity" on public.product_activity;
 create policy "Record product activity" on public.product_activity
   for insert to anon, authenticated
   with check (
-    data->>'kind' in ('view', 'click')
-    and exists (select 1 from public.products p where p.id = data->>'productId')
+    product_activity.data->>'kind' in ('view', 'click')
+    and exists (select 1 from public.products p where p.id = product_activity.data->>'productId')
   );
 
 drop policy if exists "Submit product enquiry" on public.enquiries;
 create policy "Submit product enquiry" on public.enquiries
   for insert to anon, authenticated
   with check (
-    length(trim(coalesce(data->>'customerName', ''))) > 0
-    and length(trim(coalesce(data->>'phone', ''))) >= 8
-    and coalesce(data->>'status', 'New') = 'New'
-    and exists (select 1 from public.products p where p.id = data->>'productId')
+    length(trim(coalesce(enquiries.data->>'customerName', ''))) > 0
+    and length(trim(coalesce(enquiries.data->>'phone', ''))) >= 8
+    and coalesce(enquiries.data->>'status', 'New') = 'New'
+    and exists (select 1 from public.products p where p.id = enquiries.data->>'productId')
   );
 
 drop policy if exists "Admin manages enquiries" on public.enquiries;
