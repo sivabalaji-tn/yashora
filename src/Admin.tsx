@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, LayoutDashboard, LogOut, Megaphone, Package, Plus, Printer, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
+import { AnnouncementBar } from './Announcement'
 import {
- type Store, type Product, type Settings, type Offer, type Bill, type BillLine,
- LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin,
- saveProduct, removeProduct, saveSettings, saveBill, removeBill, uploadImage, money
+ type Store, type Product, type Settings, type Offer, type Bill, type BillLine, type Enquiry, type EnquiryStatus, type AnnouncementStyle, type AnnouncementSpeed,
+ LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin, getAnnouncementStyle,
+ saveProduct, removeProduct, saveSettings, saveBill, removeBill, updateEnquiry, removeEnquiry, telLink, customerWhatsApp, uploadImage, money
 } from './data'
 
 type Props = { store: Store; update: (fn: (s: Store) => Store) => void; reload: () => Promise<void> }
@@ -147,7 +148,7 @@ export function Admin(props: Props) {
  return <Dashboard {...props} onSignOut={() => void signOut()} loadError={loadErr} clearLoadError={() => setLoadErr('')} />
 }
 
-const tabs = [['Overview', LayoutDashboard], ['Products', Package], ['Inventory', Boxes], ['Homepage', Megaphone], ['Offers', Sparkles], ['Analytics', BarChart3], ['Billing', FileText]] as const
+const tabs = [['Overview', LayoutDashboard], ['Enquiries', Inbox], ['Products', Package], ['Inventory', Boxes], ['Homepage', Megaphone], ['Offers', Sparkles], ['Analytics', BarChart3], ['Billing', FileText]] as const
 
 function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError }: Props & { onSignOut: () => void; loadError: string; clearLoadError: () => void }) {
  const [tab, setTab] = useState('Overview')
@@ -207,9 +208,10 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
  }, [store.activity])
 
  const low = store.products.filter(p => p.stock <= 5)
+ const newEnquiries = store.enquiries.filter(e => e.status === 'New').length
 
  return <main className="admin-layout"><aside className="admin-sidebar"><div className="admin-brand"><span className="eyebrow">YASHORA</span><h3>Management</h3></div>
-  {tabs.map(([t, I]) => <button key={t} className={tab === t ? 'admin-tab active' : 'admin-tab'} onClick={() => { setTab(t); setSearch('') }}><I size={18} />{t}</button>)}
+  {tabs.map(([t, I]) => <button key={t} className={tab === t ? 'admin-tab active' : 'admin-tab'} onClick={() => { setTab(t); setSearch('') }}><I size={18} /><span>{t}</span>{t === 'Enquiries' && newEnquiries > 0 && <span className="tab-badge">{newEnquiries}</span>}</button>)}
   <Link to="/" className="back-link"><ArrowLeft size={16} /> View website</Link>
   <button className="admin-tab signout-tab" onClick={onSignOut}><LogOut size={16} /> Sign out</button>
  </aside><div className="admin-content">
@@ -217,10 +219,11 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
   {!supabase && <p className="preview-note">Changes are saved in this browser. Connect Supabase to share the catalogue and admin data across devices.</p>}
   {loadError && <div className="admin-error" role="alert"><span>Unable to refresh admin data: {loadError}</span><button className="banner-close" onClick={clearLoadError} aria-label="Dismiss error"><X size={16} /></button></div>}
   {tab === 'Overview' && <>
-   <div className="stats-grid">{[['Products', store.products.length, Package], ['Bottles in stock', store.products.reduce((n, p) => n + p.stock, 0), Boxes], ['Product views', views, BarChart3], ['Product clicks', clicks, ShoppingBag]].map(([label, value, I]) => { const Icon = I as typeof Package; return <div className="stat" key={String(label)}><Icon size={20} /><strong>{String(value)}</strong><span>{String(label)}</span></div> })}</div>
+   <div className="stats-grid">{[['New enquiries', newEnquiries, Inbox], ['Products', store.products.length, Package], ['Bottles in stock', store.products.reduce((n, p) => n + p.stock, 0), Boxes], ['Product views', views, BarChart3], ['Product clicks', clicks, ShoppingBag]].map(([label, value, I]) => { const Icon = I as typeof Package; return <div className="stat" key={String(label)}><Icon size={20} /><strong>{String(value)}</strong><span>{String(label)}</span></div> })}</div>
    <div className="panel"><h3>Low stock</h3>{low.length ? low.map(p => <div className="table-row" key={p.id}><span>{p.name} · {p.id}</span><strong>{p.stock} left</strong></div>) : <p className="muted">All products have more than 5 bottles.</p>}<button className="outline-button" onClick={() => setTab('Inventory')}>Manage inventory</button></div>
-   <div className="panel"><h3>Quick actions</h3><div className="action-row"><button className="gold-button" onClick={newProduct}><Plus size={16} /> Add product</button><button className="outline-button" onClick={() => setTab('Billing')}><Printer size={16} /> Create bill</button><button className="outline-button" onClick={() => setTab('Offers')}>Manage offers</button></div></div>
+   <div className="panel"><h3>Quick actions</h3><div className="action-row"><button className="gold-button" onClick={() => setTab('Enquiries')}><Inbox size={16} /> View enquiries{newEnquiries > 0 ? ` (${newEnquiries})` : ''}</button><button className="outline-button" onClick={newProduct}><Plus size={16} /> Add product</button><button className="outline-button" onClick={() => setTab('Billing')}><Printer size={16} /> Create bill</button><button className="outline-button" onClick={() => setTab('Offers')}>Manage offers</button></div></div>
   </>}
+  {tab === 'Enquiries' && <EnquiriesPanel enquiries={store.enquiries} update={update} reload={reload} notify={notify} />}
   {tab === 'Products' && <div className="panel"><div className="panel-head"><h3>Catalogue products</h3><button className="gold-button" onClick={newProduct}><Plus size={16} /> Add product</button></div>
    <label className="search-box"><Search size={16} /><input placeholder="Search by name or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
    {store.products.filter(p => (p.name + ' ' + p.id).toLowerCase().includes(search.toLowerCase())).map(p => <div className="table-row" key={p.id}><div><strong>{p.name}</strong><small>{p.id} · {p.family} · {money(p.price)}</small></div><div className="action-row"><button className="outline-button" onClick={() => setEdit(p)}>Edit</button><button className="icon-button" aria-label={'Delete ' + p.name} onClick={() => void act(() => delProduct(p))}><Trash2 size={16} /></button></div></div>)}
@@ -318,17 +321,54 @@ function ProductEditor({ product, existing, onClose, onSave }: { product: Produc
   </form></div></div>
 }
 
+const motionStyles: { id: AnnouncementStyle; label: string; desc: string }[] = [
+ { id: 'static', label: 'Static', desc: 'Clean centered bar' },
+ { id: 'scroll', label: 'Smooth Scroll', desc: 'Seamless marquee loop' },
+ { id: 'shimmer', label: 'Gold Shimmer', desc: 'Sweeping metallic shine' },
+ { id: 'glow', label: 'Luxury Glow', desc: 'Gentle pulsing highlight' }
+]
+const speedOptions: { id: AnnouncementSpeed; label: string }[] = [
+ { id: 'slow', label: 'Slow' },
+ { id: 'normal', label: 'Normal' },
+ { id: 'fast', label: 'Fast' }
+]
 function HomepageEditor({ settings, onSave }: { settings: Settings; onSave: (s: Settings, msg: string) => Promise<void> }) {
- const [s, setS] = useState(settings)
- useEffect(() => setS(settings), [settings])
+ const [s, setS] = useState<Settings>(() => ({
+  ...settings,
+  announcementStyle: getAnnouncementStyle(settings),
+  announcementSpeed: settings.announcementSpeed || 'normal'
+ }))
+ useEffect(() => {
+  setS({
+   ...settings,
+   announcementStyle: getAnnouncementStyle(settings),
+   announcementSpeed: settings.announcementSpeed || 'normal'
+  })
+ }, [settings])
+ const activeStyle = getAnnouncementStyle(s)
+ const pickStyle = (style: AnnouncementStyle) => setS({ ...s, announcementStyle: style, announcementMotion: style === 'scroll' })
  return <div className="panel">
-  <form onSubmit={e => { e.preventDefault(); void onSave({ ...settings, showAnnouncement: s.showAnnouncement, announcementMotion: s.announcementMotion, announcement: s.announcement.trim() }, 'Announcement saved') }}>
+  <form onSubmit={e => { e.preventDefault(); void onSave({ ...settings, showAnnouncement: s.showAnnouncement, announcementMotion: activeStyle === 'scroll', announcementStyle: activeStyle, announcementSpeed: s.announcementSpeed || 'normal', announcement: s.announcement.trim() }, 'Announcement saved') }}>
    <h3>Homepage announcement</h3>
-   <p className="muted">Publish a message in the gold announcement bar above the navigation.</p>
-   <label className="check-label"><input type="checkbox" checked={s.showAnnouncement} onChange={e => setS({ ...s, showAnnouncement: e.target.checked })} /> Show announcement</label>
-   <label className="check-label"><input type="checkbox" checked={!!s.announcementMotion} onChange={e => setS({ ...s, announcementMotion: e.target.checked })} /> Scroll announcement</label>
-   <Field label="Announcement text"><textarea rows={3} value={s.announcement} onChange={e => setS({ ...s, announcement: e.target.value })} required /></Field>
-   <div className="announcement preview-announcement"><Megaphone size={14} /> {s.announcement}</div>
+   <p className="muted">Publish a message in the gold announcement bar above the navigation and choose its animation style.</p>
+   <label className="check-label"><input type="checkbox" checked={s.showAnnouncement} onChange={e => setS({ ...s, showAnnouncement: e.target.checked })} /> Show announcement bar</label>
+   <Field label="Announcement text"><textarea rows={2} value={s.announcement} onChange={e => setS({ ...s, announcement: e.target.value })} required /></Field>
+   <h4>Animation style</h4>
+   <div className="motion-grid">
+    {motionStyles.map(m => <button type="button" key={m.id} className={'motion-option' + (activeStyle === m.id ? ' active' : '')} onClick={() => pickStyle(m.id)}>
+     <strong>{m.label}</strong>
+     <span>{m.desc}</span>
+    </button>)}
+   </div>
+   {activeStyle === 'scroll' && <div className="speed-row">
+    <span className="speed-label">Scroll speed</span>
+    <div className="chips">
+     {speedOptions.map(sp => <button type="button" key={sp.id} className={'chip' + ((s.announcementSpeed || 'normal') === sp.id ? ' active' : '')} onClick={() => setS({ ...s, announcementSpeed: sp.id })}>{sp.label}</button>)}
+    </div>
+   </div>}
+   <h4>Live preview</h4>
+   <AnnouncementBar settings={s} preview />
+   {!s.showAnnouncement && <p className="muted">Currently hidden on the live website.</p>}
    <button className="gold-button">Publish announcement</button>
   </form>
   <form onSubmit={e => { e.preventDefault(); void onSave({ ...settings, business: s.business.trim() || 'Yashora Perfumes', gst: s.gst.trim(), address: s.address.trim() }, 'Business details saved') }}>
@@ -340,6 +380,100 @@ function HomepageEditor({ settings, onSave }: { settings: Settings; onSave: (s: 
    <Field label="Business address (optional)"><textarea rows={2} value={s.address} onChange={e => setS({ ...s, address: e.target.value })} /></Field>
    <button className="gold-button">Save business details</button>
   </form>
+ </div>
+}
+
+function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enquiry[]; update: Props['update']; reload: Props['reload']; notify: (s: string) => void }) {
+ const [filter, setFilter] = useState<'All' | EnquiryStatus>('All')
+ const [search, setSearch] = useState('')
+ const [busyId, setBusyId] = useState('')
+ const [refreshing, setRefreshing] = useState(false)
+
+ const filtered = enquiries.filter(e => {
+  if (filter !== 'All' && e.status !== filter) return false
+  const hay = `${e.customerName} ${e.phone} ${e.productId} ${e.productName} ${e.message}`.toLowerCase()
+  return hay.includes(search.toLowerCase())
+ })
+
+ async function changeStatus(e: Enquiry, status: EnquiryStatus) {
+  const next: Enquiry = { ...e, status }
+  setBusyId(e.id)
+  try {
+   await updateEnquiry(next)
+   update(s => ({ ...s, enquiries: s.enquiries.map(x => x.id === e.id ? next : x) }))
+   notify('Marked as ' + status)
+  } catch (err) {
+   notify(message(err))
+  } finally {
+   setBusyId('')
+  }
+ }
+
+ async function del(e: Enquiry) {
+  if (!confirm(`Delete enquiry from ${e.customerName}?`)) return
+  setBusyId(e.id)
+  try {
+   await removeEnquiry(e.id)
+   update(s => ({ ...s, enquiries: s.enquiries.filter(x => x.id !== e.id) }))
+   notify('Enquiry deleted')
+  } catch (err) {
+   notify(message(err))
+  } finally {
+   setBusyId('')
+  }
+ }
+
+ async function refresh() {
+  setRefreshing(true)
+  try { await reload(); notify('Enquiries refreshed') } catch (err) { notify(message(err)) } finally { setRefreshing(false) }
+ }
+
+ const formatTime = (iso: string) => {
+  try { return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return iso }
+ }
+
+ return <div className="panel">
+  <div className="panel-head">
+   <h3>Customer enquiries</h3>
+   <button className="outline-button" disabled={refreshing} onClick={() => void refresh()}><RefreshCw size={15} /> {refreshing ? 'Refreshing…' : 'Refresh'}</button>
+  </div>
+  <p className="muted">Enquiries submitted from product pages appear here. Call or reply on WhatsApp directly from each card.</p>
+  <div className="enquiry-controls">
+   <div className="chips">
+    {(['All', 'New', 'Contacted', 'Closed'] as const).map(st => {
+     const count = st === 'All' ? enquiries.length : enquiries.filter(x => x.status === st).length
+     return <button key={st} className={'chip' + (filter === st ? ' active' : '')} onClick={() => setFilter(st)}>{st} ({count})</button>
+    })}
+   </div>
+   <label className="search-box"><Search size={16} /><input placeholder="Search name, phone or product" value={search} onChange={e => setSearch(e.target.value)} /></label>
+  </div>
+  {filtered.length ? <div className="enquiry-list">
+   {filtered.map(enq => <article className={'enquiry-card status-border-' + enq.status.toLowerCase()} key={enq.id}>
+    <div className="enquiry-top">
+     <div className="enquiry-product-meta">
+      <span className="product-pill">{enq.productId} · {enq.productName}</span>
+      <span className="enquiry-time">{formatTime(enq.at)}</span>
+     </div>
+     <div className="action-row">
+      <select className={'status-select status-' + enq.status.toLowerCase()} aria-label={'Status for ' + enq.customerName} value={enq.status} disabled={busyId === enq.id} onChange={e => void changeStatus(enq, e.target.value as EnquiryStatus)}>
+       <option value="New">New</option>
+       <option value="Contacted">Contacted</option>
+       <option value="Closed">Closed</option>
+      </select>
+      <button className="icon-button" aria-label={'Delete enquiry from ' + enq.customerName} disabled={busyId === enq.id} onClick={() => void del(enq)}><Trash2 size={15} /></button>
+     </div>
+    </div>
+    <div className="enquiry-customer">
+     <strong>{enq.customerName}</strong>
+     <span className="enquiry-phone"><Phone size={13} /> {enq.phone}</span>
+    </div>
+    {enq.message ? <p className="enquiry-message">{enq.message}</p> : <p className="enquiry-message empty-msg">No message provided — customer requested a callback/reply.</p>}
+    <div className="enquiry-actions">
+     <a className="outline-button call-btn" href={telLink(enq.phone)}><Phone size={15} /> Call</a>
+     <a className="gold-button wa-reply-btn" href={customerWhatsApp(enq)} target="_blank" rel="noreferrer" onClick={() => { if (enq.status === 'New') void changeStatus(enq, 'Contacted') }}><MessageCircle size={15} /> Reply on WhatsApp</a>
+    </div>
+   </article>)}
+  </div> : <p className="muted empty-enquiries">{enquiries.length ? 'No enquiries match your filter.' : 'No customer enquiries yet. Enquiries submitted from product pages will appear here.'}</p>}
  </div>
 }
 

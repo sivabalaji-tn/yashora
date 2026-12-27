@@ -20,7 +20,7 @@ Without Supabase environment variables, the app runs in **local preview mode**. 
    insert into public.admin_users (user_id) values ('YOUR_USER_UUID');
    ```
 
-4. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key from the project Connect panel.
+4. Copy `.env.example` to `.env.local` and fill in the project URL and publishabsle key from the project Connect panel.
 
    ```
    VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -40,9 +40,10 @@ The app uses the publishable key in the browser. Do not put a Supabase service-r
 
 ## Admin guide
 
+- **Enquiries** — View customer enquiries submitted from product pages (auto-filled with Product ID and Name), filter by status (`New`, `Contacted`, `Closed`), call customers directly or reply on WhatsApp with a pre-filled message.
 - **Products** — Add and edit names, descriptions, prices, sizes, fragrance notes, availability, stock, featured status and bottle photos. Product IDs remain stable after creation.
 - **Inventory** — Update bottle counts and view low-stock indicators. Counts are maintained manually.
-- **Homepage** — Publish or hide the announcement, optionally scroll it, and edit business details for bills.
+- **Homepage** — Publish or hide the announcement bar, pick an animation style (`Static`, `Smooth Scroll` marquee with speed control, `Gold Shimmer`, or `Luxury Glow`) with a live preview, and edit business details for bills.
 - **Offers** — Choose from eight visual presets, upload an offer image, edit campaign text and choose a destination. An enabled popup appears once per browser session on the homepage.
 - **Analytics** — Review product detail views and clicks on product links or WhatsApp enquiries. The dashboard displays up to the latest 5,000 events returned by the project API. API row limits may reduce this number.
 - **Billing** — Search and add products, change quantities and prices, choose COD or online payment, and enter a delivery charge for either method. Save a bill or use Print A6 / Save PDF. The filename field sets the suggested document title. The browser print dialog controls the final PDF filename and paper options. Select A6 if the browser overrides the page size. Printing does not deduct stock.

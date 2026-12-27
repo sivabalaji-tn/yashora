@@ -29,12 +29,19 @@ create table if not exists public.bills (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.enquiries (
+  id text primary key,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+
 -- 2. Enable Row Level Security
 alter table public.admin_users enable row level security;
 alter table public.products enable row level security;
 alter table public.site_settings enable row level security;
 alter table public.product_activity enable row level security;
 alter table public.bills enable row level security;
+alter table public.enquiries enable row level security;
 
 -- 3. Table Grants
 grant usage on schema public to anon, authenticated;
@@ -43,6 +50,8 @@ grant select on public.products, public.site_settings to anon, authenticated;
 grant select on public.product_activity, public.bills to authenticated;
 grant insert, update, delete on public.products, public.site_settings, public.bills to authenticated;
 grant insert on public.product_activity to anon, authenticated;
+grant select, update, delete on public.enquiries to authenticated;
+grant insert on public.enquiries to anon, authenticated;
 
 -- 4. Table Policies
 drop policy if exists "Read own admin membership" on public.admin_users;
@@ -89,6 +98,22 @@ create policy "Record product activity" on public.product_activity
     data->>'kind' in ('view', 'click')
     and exists (select 1 from public.products p where p.id = data->>'productId')
   );
+
+drop policy if exists "Submit product enquiry" on public.enquiries;
+create policy "Submit product enquiry" on public.enquiries
+  for insert to anon, authenticated
+  with check (
+    length(trim(coalesce(data->>'customerName', ''))) > 0
+    and length(trim(coalesce(data->>'phone', ''))) >= 8
+    and coalesce(data->>'status', 'New') = 'New'
+    and exists (select 1 from public.products p where p.id = data->>'productId')
+  );
+
+drop policy if exists "Admin manages enquiries" on public.enquiries;
+create policy "Admin manages enquiries" on public.enquiries
+  for all to authenticated
+  using (exists (select 1 from public.admin_users a where a.user_id = auth.uid()))
+  with check (exists (select 1 from public.admin_users a where a.user_id = auth.uid()));
 
 -- 5. Storage Bucket & Policies
 insert into storage.buckets (id, name, public)

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Flower2, Heart, Menu, MessageCircle, Search, Sparkles, X, Gem, Droplets, Wind } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Flower2, Heart, Mail, Menu, MessageCircle, Search, Sparkles, X, Gem, Droplets, Wind } from 'lucide-react'
 import { Bottle, HeroScene } from './Bottle'
+import { AnnouncementBar } from './Announcement'
 import { Admin } from './Admin'
-import { initial, localRead, localWrite, loadStore, productStatus, supabase, saveActivity, whatsapp, money, type Product, type Store, type Activity } from './data'
+import { initial, localRead, localWrite, loadStore, productStatus, supabase, saveActivity, saveEnquiry, whatsapp, money, type Product, type Store, type Activity, type Enquiry } from './data'
 import './style.css'
 
 function App() {
@@ -20,6 +21,11 @@ function App() {
   update(s=>({...s,activity:[a,...s.activity].slice(0,5000)}))
   if(supabase) void saveActivity(a).catch(()=>{})
  },[update])
+ const submitEnquiry = useCallback(async (e: Enquiry) => {
+  await saveEnquiry(e)
+  update(s=>({...s,enquiries:[e,...s.enquiries]}))
+  track(e.productId,'click')
+ },[update,track])
  const favCount = ready ? store.products.filter(p=>favorites.includes(p.id)).length : 0
  return <BrowserRouter><ScrollManager/><Header store={store} count={favCount}/>
  {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="banner-close" onClick={()=>setError('')} aria-label="Dismiss message"><X size={16}/></button></div>}
@@ -27,7 +33,7 @@ function App() {
   <Route path="/" element={<Home store={store} favorites={favorites} toggle={toggleFavorite} track={track} ready={ready}/>}/>
   <Route path="/collection" element={<CollectionPage store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
   <Route path="/wishlist" element={<Wishlist store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
-  <Route path="/product/:id" element={<ProductPage store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
+  <Route path="/product/:id" element={<ProductPage store={store} favorites={favorites} toggle={toggleFavorite} track={track} onEnquire={submitEnquiry}/>}/>
   <Route path="/admin" element={<Admin store={store} update={update} reload={async()=>setStore(await loadStore())}/>}/>
   <Route path="*" element={<main className="empty"><h1>Page not found</h1><Link className="gold-button" to="/">Return home</Link></main>}/>
  </Routes>
@@ -43,7 +49,7 @@ function Header({store,count}:{store:Store;count:number}){
  const {pathname}=useLocation()
  useEffect(()=>setMenu(false),[pathname])
  return <>
- {store.settings.showAnnouncement&&<div className="announcement"><Sparkles size={13}/><span className={store.settings.announcementMotion?"announcement-motion":""}>{store.settings.announcement}</span><Sparkles size={13}/></div>}
+ <AnnouncementBar settings={store.settings}/>
  <header className="header"><div className="nav-inner">
  <Link className="brand" to="/" aria-label="Yashora Perfumes home"><img src="/yashora-logo.png" alt=""/><span className="brand-text">Yashora<small>PERFUMES</small></span></Link>
  <nav className={menu?'nav-links open':'nav-links'}>
@@ -123,19 +129,103 @@ function Wishlist({store,favorites,toggle,track}:{store:Store;favorites:string[]
  return <main className="section-wrap inner-page"><div className="eyebrow"><span className="short-line"/> SAVED FOR LATER</div><h2>Your Wishlist</h2>
  {items.length?<div className="product-grid">{items.map(p=><ProductCard key={p.id} p={p} favorite toggle={toggle} track={track}/>)}</div>:<div className="empty"><Heart/><p>Your wishlist is empty.</p><Link className="gold-button" to="/collection">Explore Collection <ArrowRight size={16}/></Link></div>}</main>
 }
-function ProductPage({store,favorites,toggle,track}:{store:Store;favorites:string[];toggle:(id:string)=>void;track:(id:string,k:'view'|'click')=>void}){
+function ProductPage({store,favorites,toggle,track,onEnquire}:{store:Store;favorites:string[];toggle:(id:string)=>void;track:(id:string,k:'view'|'click')=>void;onEnquire:(e:Enquiry)=>Promise<void>}){
  const {id}=useParams()
+ const [enquireOpen,setEnquireOpen]=useState(false)
  const p=store.products.find(x=>x.id===id)
  useEffect(()=>{if(!p)return;const old=document.title;document.title=p.name+' | Yashora Perfumes';return()=>{document.title=old}},[p?.name])
  useEffect(()=>{if(p)track(p.id,'view')},[p?.id,track])
+ useEffect(()=>setEnquireOpen(false),[p?.id])
  if(!p)return <main className="empty"><h2>Fragrance not found</h2><Link to="/collection" className="outline-button">Back to collection</Link></main>
  return <main className="section-wrap inner-page"><Link className="back-link" to="/collection"><ArrowLeft size={16}/> Collection</Link>
  <div className="detail-grid"><div className={'detail-art tone-'+p.tone}>{p.image?<img src={p.image} alt={p.name}/>:<Bottle tone={p.tone} name={p.name}/>}</div>
  <div><div className="eyebrow"><span className="short-line"/> {p.id}</div><h1 className="detail-title">{p.name}</h1><p className="muted">{p.concentration} · {p.size} ml · {p.family}</p>
  <div className="detail-price">{money(p.price)}</div><p className="description">{p.description}</p><span className="badge inline">{productStatus(p)}</span>
- <div className="detail-actions"><WhatsAppButton p={p} track={track}/><button className="outline-button" onClick={()=>toggle(p.id)}><Heart size={17} fill={favorites.includes(p.id)?'currentColor':'none'}/> Wishlist</button></div>
+ <div className="detail-actions">
+  <button className="gold-button" onClick={()=>setEnquireOpen(true)}><Mail size={17}/> Enquire here</button>
+  <a className="outline-button" href={whatsapp(p)} target="_blank" rel="noreferrer" onClick={()=>track(p.id,'click')}><MessageCircle size={17}/> WhatsApp</a>
+  <button className="outline-button" onClick={()=>toggle(p.id)}><Heart size={17} fill={favorites.includes(p.id)?'currentColor':'none'}/> Wishlist</button>
+ </div>
  <h3>Fragrance notes</h3><div className="notes">{[['Top',p.top],['Heart',p.middle],['Base',p.base]].map(([a,b])=><div key={a}><strong>{a}</strong><span>{b||'—'}</span></div>)}</div>
- </div></div></main>
+ </div></div>
+ {enquireOpen&&<EnquiryModal product={p} onClose={()=>setEnquireOpen(false)} onSubmit={onEnquire}/>}
+ </main>
+}
+function EnquiryModal({product,onClose,onSubmit}:{product:Product;onClose:()=>void;onSubmit:(e:Enquiry)=>Promise<void>}){
+ const [customerName,setCustomerName]=useState('')
+ const [phone,setPhone]=useState('')
+ const [message,setMessage]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [err,setErr]=useState('')
+ const [sent,setSent]=useState(false)
+ useEffect(()=>{
+  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()}
+  window.addEventListener('keydown',onKey)
+  return()=>window.removeEventListener('keydown',onKey)
+ },[onClose])
+ async function submit(e:React.FormEvent){
+  e.preventDefault()
+  setErr('')
+  const name=customerName.trim()
+  const ph=phone.trim()
+  const digits=ph.replace(/\D/g,'')
+  if(!name){setErr('Please enter your name.');return}
+  if(digits.length<8){setErr('Please enter a valid phone number.');return}
+  const enquiry:Enquiry={
+   id:'ENQ-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),
+   productId:product.id,
+   productName:product.name,
+   customerName:name,
+   phone:ph,
+   message:message.trim(),
+   status:'New',
+   at:new Date().toISOString()
+  }
+  setBusy(true)
+  try{
+   await onSubmit(enquiry)
+   setSent(true)
+  }catch(error){
+   setErr(error instanceof Error?error.message:String(error))
+  }finally{
+   setBusy(false)
+  }
+ }
+ return <div className="modal-backdrop" onClick={onClose}>
+  <div className="enquiry-modal" role="dialog" aria-modal="true" aria-label={'Enquire about '+product.name} onClick={e=>e.stopPropagation()}>
+   <button className="modal-close" onClick={onClose} aria-label="Close enquiry form"><X size={19}/></button>
+   {sent?<div className="enquiry-success">
+    <CheckCircle2 size={46}/>
+    <div className="eyebrow">ENQUIRY RECEIVED</div>
+    <h2>Thank you, {customerName.trim()}</h2>
+    <p>Your enquiry for <strong>{product.name}</strong> ({product.id}) has been sent to our team. We will contact you shortly on <strong>{phone.trim()}</strong>.</p>
+    <div className="action-row">
+     <button className="gold-button" onClick={onClose}>Done</button>
+     <a className="outline-button" href={whatsapp(product)} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Also chat on WhatsApp</a>
+    </div>
+   </div>:<>
+    <div className="enquiry-header">
+     <div className="eyebrow"><span className="short-line"/> PRODUCT ENQUIRY</div>
+     <h2>Enquire about {product.name}</h2>
+     <p className="muted">Leave your details and our team will get back to you on phone or WhatsApp.</p>
+    </div>
+    <form className="enquiry-form" onSubmit={e=>void submit(e)}>
+     <div className="enquiry-grid">
+      <label className="field"><span>Product ID <i>*</i></span><input value={product.id} readOnly className="readonly-input"/></label>
+      <label className="field"><span>Product name <i>*</i></span><input value={product.name} readOnly className="readonly-input"/></label>
+     </div>
+     <div className="enquiry-grid">
+      <label className="field"><span>Your name <i>*</i></span><input required placeholder="Name" value={customerName} onChange={e=>setCustomerName(e.target.value)} autoComplete="name"/></label>
+      <label className="field"><span>Phone number <i>*</i></span><input required type="tel" placeholder="Your phone number" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="tel"/></label>
+     </div>
+     <label className="field"><span>Your message <small>Optional</small></span><textarea rows={4} placeholder="What would you like to know about this fragrance?" value={message} onChange={e=>setMessage(e.target.value)}/></label>
+     <p className="enquiry-note">Yashora Perfumes will use your details to respond to this product enquiry.</p>
+     {err&&<p className="form-error" role="alert">{err}</p>}
+     <button className="gold-button enquiry-submit" disabled={busy}>{busy?'Sending enquiry…':'Send Product Enquiry'} {!busy&&<ArrowRight size={17}/>}</button>
+    </form>
+   </>}
+  </div>
+ </div>
 }
 function OfferPopup({store,ready}:{store:Store;ready:boolean}){
  const [open,setOpen]=useState(false)

@@ -5,12 +5,16 @@ export type Product = {
  stock: number; description: string; top: string; middle: string; base: string;
  image: string; tone: string; featured: boolean; bestseller: boolean; status: 'Available' | 'Coming soon' | 'Sold out'
 }
+export type AnnouncementStyle = 'static' | 'scroll' | 'shimmer' | 'glow'
+export type AnnouncementSpeed = 'slow' | 'normal' | 'fast'
 export type Offer = { enabled: boolean; title: string; text: string; image: string; preset: string; action: string; productId: string }
-export type Settings = { announcement: string; showAnnouncement: boolean; announcementMotion?: boolean; offer: Offer; business: string; address: string; gst: string }
+export type Settings = { announcement: string; showAnnouncement: boolean; announcementMotion?: boolean; announcementStyle?: AnnouncementStyle; announcementSpeed?: AnnouncementSpeed; offer: Offer; business: string; address: string; gst: string }
 export type Activity = { id: string; productId: string; kind: 'view' | 'click'; at: string }
+export type EnquiryStatus = 'New' | 'Contacted' | 'Closed'
+export type Enquiry = { id: string; productId: string; productName: string; customerName: string; phone: string; message: string; status: EnquiryStatus; at: string }
 export type BillLine = { productId: string; name: string; qty: number; price: number }
 export type Bill = { id: string; date: string; customer: string; phone: string; payment: 'COD' | 'Online'; delivery: number; filename: string; lines: BillLine[] }
-export type Store = { products: Product[]; settings: Settings; activity: Activity[]; bills: Bill[] }
+export type Store = { products: Product[]; settings: Settings; activity: Activity[]; bills: Bill[]; enquiries: Enquiry[] }
 export const phone = '918015238009'
 const seed = (id: string, name: string, family: string, tone: string, price: number, top: string, middle: string, base: string, featured: boolean): Product => ({
  id, name, family, tone, price, size: 50, stock: 20, concentration: 'Eau de Parfum', top, middle, base, featured, bestseller: featured,
@@ -23,10 +27,10 @@ export const initial: Store = {
   seed('YP-003','Golden Santal','Woody','gold',1599,'Cardamom, Citrus','Sandalwood, Iris','Cedar, Tonka',true),
   seed('YP-004','Citrus Veil','Citrus','citrus',1199,'Lemon, Mandarin','Neroli, Tea','Musk, Cedar',false)
  ],
- settings: { announcement: 'Welcome to Yashora Perfumes · Luxury in Every Spray', showAnnouncement: true,
+ settings: { announcement: 'Welcome to Yashora Perfumes · Luxury in Every Spray', showAnnouncement: true, announcementMotion: false, announcementStyle: 'static', announcementSpeed: 'normal',
  offer: { enabled: false, title: 'A special offer awaits', text: 'Explore our latest fragrance offers.', image: '', preset: 'Gold Classic', action: 'Explore collection', productId: '' },
  business: 'Yashora Perfumes', address: '', gst: '' },
- activity: [], bills: []
+ activity: [], bills: [], enquiries: []
 }
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -46,8 +50,15 @@ export async function verifyLocalAdmin(email: string, password: string): Promise
 export function productStatus(p: Product): Product['status'] {
  return p.stock > 0 ? p.status : p.status === 'Coming soon' ? 'Coming soon' : 'Sold out'
 }
+export function getAnnouncementStyle(s: Settings): AnnouncementStyle {
+ if (s.announcementStyle) return s.announcementStyle
+ return s.announcementMotion ? 'scroll' : 'static'
+}
 function mergeSettings(raw?: Partial<Settings> | null): Settings {
- return { ...initial.settings, ...(raw || {}), offer: { ...initial.settings.offer, ...(raw?.offer || {}) } }
+ const merged: Settings = { ...initial.settings, ...(raw || {}), offer: { ...initial.settings.offer, ...(raw?.offer || {}) } }
+ merged.announcementStyle = raw?.announcementStyle || (raw?.announcementMotion ? 'scroll' : 'static')
+ merged.announcementSpeed = raw?.announcementSpeed || 'normal'
+ return merged
 }
 const storageKey = 'yashora-catalogue-v1'
 export function localRead(): Store {
@@ -59,7 +70,8 @@ export function localRead(): Store {
    products: Array.isArray(parsed.products) ? parsed.products : structuredClone(initial.products),
    settings: mergeSettings(parsed.settings),
    activity: Array.isArray(parsed.activity) ? parsed.activity : [],
-   bills: Array.isArray(parsed.bills) ? parsed.bills : []
+   bills: Array.isArray(parsed.bills) ? parsed.bills : [],
+   enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : []
   }
  } catch { return structuredClone(initial) }
 }
@@ -83,19 +95,23 @@ export async function loadStore(): Promise<Store> {
  if (publicError) throw new Error(publicError.message)
  let activity: Activity[] = []
  let bills: Bill[] = []
+ let enquiries: Enquiry[] = []
  if (hasSession) {
-  const [a, b] = await Promise.all([
+  const [a, b, enq] = await Promise.all([
    supabase.from('product_activity').select('data').order('created_at', { ascending: false }).limit(5000),
-   supabase.from('bills').select('data').order('created_at', { ascending: false }).limit(500)
+   supabase.from('bills').select('data').order('created_at', { ascending: false }).limit(500),
+   supabase.from('enquiries').select('data').order('created_at', { ascending: false }).limit(1000)
   ])
   if (!a.error) activity = (a.data || []).map(r => r.data as Activity)
   if (!b.error) bills = (b.data || []).map(r => r.data as Bill)
+  if (!enq.error) enquiries = (enq.data || []).map(r => r.data as Enquiry)
  }
  return {
   products: (p.data || []).map(r => r.data as Product),
   settings: mergeSettings(s.data?.data as Partial<Settings> | undefined),
   activity,
-  bills
+  bills,
+  enquiries
  }
 }
 export async function saveProduct(p: Product) {
@@ -127,6 +143,35 @@ export async function removeBill(id: string) {
  if (!supabase) return
  const {error} = await supabase.from('bills').delete().eq('id',id)
  if(error) throw new Error(error.message)
+}
+export async function saveEnquiry(e: Enquiry) {
+ if (!supabase) return
+ const {error} = await supabase.from('enquiries').insert({id:e.id,data:e})
+ if(error) throw new Error(error.message)
+}
+export async function updateEnquiry(e: Enquiry) {
+ if (!supabase) return
+ const {error} = await supabase.from('enquiries').update({data:e}).eq('id',e.id)
+ if(error) throw new Error(error.message)
+}
+export async function removeEnquiry(id: string) {
+ if (!supabase) return
+ const {error} = await supabase.from('enquiries').delete().eq('id',id)
+ if(error) throw new Error(error.message)
+}
+export function normalizePhone(raw: string): string {
+ const digits = raw.replace(/\D/g, '')
+ if (digits.length === 10) return '91' + digits
+ return digits
+}
+export function telLink(raw: string): string {
+ const digits = raw.replace(/[^\d+]/g, '')
+ return 'tel:' + digits
+}
+export function customerWhatsApp(e: Enquiry): string {
+ const target = normalizePhone(e.phone)
+ const message = `Hello ${e.customerName}, thank you for enquiring about ${e.productName} (${e.productId}) at Yashora Perfumes! How can we help you today?`
+ return 'https://wa.me/' + target + '?text=' + encodeURIComponent(message)
 }
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MIME_EXT: Record<string, string> = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'image/avif':'avif' }
