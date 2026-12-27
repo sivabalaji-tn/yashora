@@ -70,8 +70,11 @@ export function Admin(props: Props) {
  }, [session])
 
  const { reload } = props
+ const reloadedFor = useRef('')
  useEffect(() => {
-  if (!allowed || !session) return
+  if (!allowed || !session) { reloadedFor.current = ''; return }
+  if (reloadedFor.current === session) return
+  reloadedFor.current = session
   let live = true
   reload()
    .then(() => { if (live) setLoadErr('') })
@@ -333,18 +336,20 @@ const speedOptions: { id: AnnouncementSpeed; label: string }[] = [
  { id: 'fast', label: 'Fast' }
 ]
 function HomepageEditor({ settings, onSave }: { settings: Settings; onSave: (s: Settings, msg: string) => Promise<void> }) {
+ const settingsKey = JSON.stringify(settings)
  const [s, setS] = useState<Settings>(() => ({
   ...settings,
   announcementStyle: getAnnouncementStyle(settings),
   announcementSpeed: settings.announcementSpeed || 'normal'
  }))
  useEffect(() => {
+  const next = JSON.parse(settingsKey) as Settings
   setS({
-   ...settings,
-   announcementStyle: getAnnouncementStyle(settings),
-   announcementSpeed: settings.announcementSpeed || 'normal'
+   ...next,
+   announcementStyle: getAnnouncementStyle(next),
+   announcementSpeed: next.announcementSpeed || 'normal'
   })
- }, [settings])
+ }, [settingsKey])
  const activeStyle = getAnnouncementStyle(s)
  const pickStyle = (style: AnnouncementStyle) => setS({ ...s, announcementStyle: style, announcementMotion: style === 'scroll' })
  return <div className="panel">
@@ -479,9 +484,10 @@ function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enqu
 
 const presets = ['Gold Classic', 'Velvet Noir', 'Festive Gold', 'Rose Luxe', 'Midnight Blue', 'Minimal Ivory', 'Hot Sale', 'Image Spotlight']
 function OfferEditor({ settings, products, onSave, notify }: { settings: Settings; products: Product[]; onSave: (s: Settings) => Promise<void>; notify: (s: string) => void }) {
+ const offerKey = JSON.stringify(settings.offer)
  const [offer, setOffer] = useState<Offer>(settings.offer)
  const [busy, setBusy] = useState(false)
- useEffect(() => setOffer(settings.offer), [settings.offer])
+ useEffect(() => setOffer(JSON.parse(offerKey) as Offer), [offerKey])
  const change = <K extends keyof Offer>(k: K, v: Offer[K]) => setOffer(o => ({ ...o, [k]: v }))
  async function image(file?: File) {
   if (!file) return

@@ -26,6 +26,7 @@ function App() {
   update(s=>({...s,enquiries:[e,...s.enquiries]}))
   track(e.productId,'click')
  },[update,track])
+ const reload = useCallback(async () => setStore(await loadStore()), [])
  const favCount = ready ? store.products.filter(p=>favorites.includes(p.id)).length : 0
  return <BrowserRouter><ScrollManager/><Header store={store} count={favCount}/>
  {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="banner-close" onClick={()=>setError('')} aria-label="Dismiss message"><X size={16}/></button></div>}
@@ -34,7 +35,7 @@ function App() {
   <Route path="/collection" element={<CollectionPage store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
   <Route path="/wishlist" element={<Wishlist store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
   <Route path="/product/:id" element={<ProductPage store={store} favorites={favorites} toggle={toggleFavorite} track={track} onEnquire={submitEnquiry}/>}/>
-  <Route path="/admin" element={<Admin store={store} update={update} reload={async()=>setStore(await loadStore())}/>}/>
+  <Route path="/admin" element={<Admin store={store} update={update} reload={reload}/>}/>
   <Route path="*" element={<main className="empty"><h1>Page not found</h1><Link className="gold-button" to="/">Return home</Link></main>}/>
  </Routes>
  <Footer/><OfferPopup store={store} ready={ready}/></BrowserRouter>
