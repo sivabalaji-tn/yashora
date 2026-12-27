@@ -6,15 +6,15 @@ A responsive India-focused perfume catalogue and management workspace built with
 
 1. Install Node.js 20.19+ or 22.12+.
 2. Run `npm install` and `npm run dev`.
-3. Open the local URL printed by Vite. The person icon opens `/admin`.
+3. Open the local URL printed by Vite. Open `/admin` directly to sign in to the management workspace.
 
-Without Supabase environment variables, the app runs in **local preview mode**. Catalogue changes, activity and bills are stored in that browser only. The four perfumes, prices and bottle illustrations are editable examples.
+Without Supabase environment variables, the app runs in **local preview mode**. Catalogue changes, activity and bills are stored in that browser only. The four perfumes, prices and bottle illustrations are editable examples. Local preview mode uses client-side sign-in (`business@yashora.com`) for convenience and is not a substitute for server-side authentication in production — connect Supabase before deploying publicly.
 
 ## Connect Supabase
 
 1. Create a Supabase project.
 2. In the project's SQL Editor, run `supabase/schema.sql` once. It creates the catalogue tables, image bucket and initial sample data.
-3. Create the intended administrator in Supabase Authentication → Users. Copy the user's UUID. In the SQL Editor, add the administrator membership with the following statement, replacing the placeholder with that UUID.
+3. Create the intended administrator (`business@yashora.com`) in Supabase Authentication → Users. In the SQL Editor, add the administrator membership using the commented snippet at the end of `supabase/schema.sql` (or replace the placeholder UUID below).
 
    ```sql
    insert into public.admin_users (user_id) values ('YOUR_USER_UUID');

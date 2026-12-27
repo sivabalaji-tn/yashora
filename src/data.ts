@@ -31,22 +31,72 @@ export const initial: Store = {
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const supabase = url && key ? createClient(url, key) : null
+export const LOCAL_ADMIN_SESSION_KEY = 'yashora-local-admin-v1'
+const LOCAL_ADMIN_EMAIL = 'business@yashora.com'
+const LOCAL_ADMIN_SALT = 'yashora-admin-v1:'
+const LOCAL_ADMIN_PASS_HASH = 'ee804a3849f2bd75913ef32ce1ba72a14066fd386c0672d0d5087058e49d8c4a'
+export async function verifyLocalAdmin(email: string, password: string): Promise<boolean> {
+ if (email.trim().toLowerCase() !== LOCAL_ADMIN_EMAIL) return false
+ if (!globalThis.crypto?.subtle) throw new Error('Browser security API unavailable. Open this app on http://localhost or HTTPS to sign in.')
+ const bytes = new TextEncoder().encode(LOCAL_ADMIN_SALT + password)
+ const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+ const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
+ return hex === LOCAL_ADMIN_PASS_HASH
+}
+export function productStatus(p: Product): Product['status'] {
+ return p.stock > 0 ? p.status : p.status === 'Coming soon' ? 'Coming soon' : 'Sold out'
+}
+function mergeSettings(raw?: Partial<Settings> | null): Settings {
+ return { ...initial.settings, ...(raw || {}), offer: { ...initial.settings.offer, ...(raw?.offer || {}) } }
+}
 const storageKey = 'yashora-catalogue-v1'
 export function localRead(): Store {
- try { const s = localStorage.getItem(storageKey); return s ? JSON.parse(s) : structuredClone(initial) } catch { return structuredClone(initial) }
+ try {
+  const raw = localStorage.getItem(storageKey)
+  if (!raw) return structuredClone(initial)
+  const parsed = JSON.parse(raw) as Partial<Store>
+  return {
+   products: Array.isArray(parsed.products) ? parsed.products : structuredClone(initial.products),
+   settings: mergeSettings(parsed.settings),
+   activity: Array.isArray(parsed.activity) ? parsed.activity : [],
+   bills: Array.isArray(parsed.bills) ? parsed.bills : []
+  }
+ } catch { return structuredClone(initial) }
 }
-export function localWrite(s: Store) { localStorage.setItem(storageKey, JSON.stringify(s)) }
+export function localWrite(s: Store): string | null {
+ try {
+  localStorage.setItem(storageKey, JSON.stringify(s))
+  return null
+ } catch {
+  return 'Browser storage is full. Use smaller images or connect Supabase for cloud storage.'
+ }
+}
 export async function loadStore(): Promise<Store> {
  if (!supabase) return localRead()
- const [p,s,a,b] = await Promise.all([
-  supabase.from('products').select('data'), supabase.from('site_settings').select('data').eq('id','main').maybeSingle(),
-  supabase.from('product_activity').select('data').order('created_at',{ascending:false}).limit(5000),
-  supabase.from('bills').select('data').order('created_at',{ascending:false}).limit(500)
+ const { data: sessionData } = await supabase.auth.getSession()
+ const hasSession = !!sessionData.session
+ const [p, s] = await Promise.all([
+  supabase.from('products').select('data').order('id', { ascending: true }),
+  supabase.from('site_settings').select('data').eq('id', 'main').maybeSingle()
  ])
- const error = p.error || s.error || a.error || b.error
- if (error) throw new Error(error.message)
- return { products: (p.data || []).map(r=>r.data as Product), settings: (s.data?.data as Settings) || initial.settings,
- activity: (a.data || []).map(r=>r.data as Activity), bills: (b.data || []).map(r=>r.data as Bill) }
+ const publicError = p.error || s.error
+ if (publicError) throw new Error(publicError.message)
+ let activity: Activity[] = []
+ let bills: Bill[] = []
+ if (hasSession) {
+  const [a, b] = await Promise.all([
+   supabase.from('product_activity').select('data').order('created_at', { ascending: false }).limit(5000),
+   supabase.from('bills').select('data').order('created_at', { ascending: false }).limit(500)
+  ])
+  if (!a.error) activity = (a.data || []).map(r => r.data as Activity)
+  if (!b.error) bills = (b.data || []).map(r => r.data as Bill)
+ }
+ return {
+  products: (p.data || []).map(r => r.data as Product),
+  settings: mergeSettings(s.data?.data as Partial<Settings> | undefined),
+  activity,
+  bills
+ }
 }
 export async function saveProduct(p: Product) {
  if (!supabase) return
@@ -73,10 +123,19 @@ export async function saveBill(b: Bill) {
  const {error} = await supabase.from('bills').upsert({id:b.id,data:b})
  if(error) throw new Error(error.message)
 }
+export async function removeBill(id: string) {
+ if (!supabase) return
+ const {error} = await supabase.from('bills').delete().eq('id',id)
+ if(error) throw new Error(error.message)
+}
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const MIME_EXT: Record<string, string> = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'image/avif':'avif' }
 export async function uploadImage(file: File): Promise<string> {
  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.')
- if (!supabase) return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)})
- const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+ if (file.size > MAX_IMAGE_BYTES) throw new Error('Choose an image smaller than 5 MB.')
+ if (!supabase) return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('Could not read the selected image.'));r.readAsDataURL(file)})
+ const rawExt = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() : ''
+ const ext = (rawExt && /^[a-z0-9]{1,5}$/.test(rawExt) ? rawExt : '') || MIME_EXT[file.type] || 'jpg'
  const path = crypto.randomUUID() + '.' + ext
  const {error} = await supabase.storage.from('catalogue-images').upload(path,file)
  if(error) throw new Error(error.message)

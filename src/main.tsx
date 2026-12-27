@@ -4,24 +4,25 @@ import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'reac
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Flower2, Heart, Menu, MessageCircle, Search, Sparkles, X, Gem, Droplets, Wind } from 'lucide-react'
 import { Bottle, HeroScene } from './Bottle'
 import { Admin } from './Admin'
-import { initial, localRead, localWrite, loadStore, supabase, saveActivity, whatsapp, money, type Product, type Store, type Activity } from './data'
+import { initial, localRead, localWrite, loadStore, productStatus, supabase, saveActivity, whatsapp, money, type Product, type Store, type Activity } from './data'
 import './style.css'
 
 function App() {
  const [store,setStore] = useState<Store>(()=>supabase?{...structuredClone(initial),products:[]}:localRead())
  const [error,setError] = useState('')
  const [ready,setReady] = useState(!supabase)
- const [favorites,setFavorites] = useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('yashora-favorites') || '[]')}catch{return []}})
+ const [favorites,setFavorites] = useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem('yashora-favorites') || '[]');return Array.isArray(v)?v:[]}catch{return []}})
  useEffect(()=>{loadStore().then(s=>{setStore(s);setReady(true)}).catch(e=>{setError('Unable to load the catalogue: '+e.message);setReady(true)})},[])
- const update = useCallback((fn:(s:Store)=>Store)=>setStore(s=>{const next=fn(s);if(!supabase)localWrite(next);return next}),[])
- const toggleFavorite = (id:string)=>setFavorites(f=>{const n=f.includes(id)?f.filter(x=>x!==id):[...f,id];localStorage.setItem('yashora-favorites',JSON.stringify(n));return n})
+ const update = useCallback((fn:(s:Store)=>Store)=>setStore(s=>{const next=fn(s);if(!supabase){const writeErr=localWrite(next);if(writeErr)setError(writeErr)}return next}),[])
+ const toggleFavorite = (id:string)=>setFavorites(f=>{const n=f.includes(id)?f.filter(x=>x!==id):[...f,id];try{localStorage.setItem('yashora-favorites',JSON.stringify(n))}catch{}return n})
  const track = useCallback((id:string,kind:'view'|'click')=>{
   const a:Activity={id:crypto.randomUUID(),productId:id,kind,at:new Date().toISOString()}
   update(s=>({...s,activity:[a,...s.activity].slice(0,5000)}))
   if(supabase) void saveActivity(a).catch(()=>{})
  },[update])
- return <BrowserRouter><ScrollManager/><Header store={store} count={favorites.length}/>
- {error&&<div className="error-banner">{error}</div>}
+ const favCount = ready ? store.products.filter(p=>favorites.includes(p.id)).length : 0
+ return <BrowserRouter><ScrollManager/><Header store={store} count={favCount}/>
+ {error&&<div className="error-banner" role="alert"><span>{error}</span><button className="banner-close" onClick={()=>setError('')} aria-label="Dismiss message"><X size={16}/></button></div>}
  <Routes>
   <Route path="/" element={<Home store={store} favorites={favorites} toggle={toggleFavorite} track={track} ready={ready}/>}/>
   <Route path="/collection" element={<CollectionPage store={store} favorites={favorites} toggle={toggleFavorite} track={track}/>}/>
@@ -70,8 +71,8 @@ function Home({store,favorites,toggle,track,ready}:{store:Store;favorites:string
  <div className="hero-art">
  {active?.image?<div className="hero-upload"><img src={active.image} alt={active.name}/></div>:<HeroScene name={active?.name || 'Royal Oud'} tone={active?.tone || 'amber'}/>}
  {active&&<div className="slide-controls"><span className="slide-name">{active.name}</span><span className="slide-index">{String(slide%featured.length+1).padStart(2,'0')} <i>/</i> {String(featured.length).padStart(2,'0')}</span>
- <button aria-label="Previous fragrance" onClick={()=>setSlide((slide-1+featured.length)%featured.length)}><ChevronLeft size={17}/></button>
- <button aria-label="Next fragrance" onClick={()=>setSlide((slide+1)%featured.length)}><ChevronRight size={17}/></button></div>}
+ {featured.length>1&&<><button aria-label="Previous fragrance" onClick={()=>setSlide((slide-1+featured.length)%featured.length)}><ChevronLeft size={17}/></button>
+ <button aria-label="Next fragrance" onClick={()=>setSlide((slide+1)%featured.length)}><ChevronRight size={17}/></button></>}</div>}
  </div></div></section>
  <div className="benefits"><div><Gem size={19}/><span>Luxury fragrances</span></div><i/><div><Droplets size={19}/><span>Premium glass bottles</span></div><i/><div><MessageCircle size={19}/><span>Order via WhatsApp</span></div></div>
  <Catalogue store={store} favorites={favorites} toggle={toggle} track={track} home/>
@@ -83,12 +84,13 @@ function Home({store,favorites,toggle,track,ready}:{store:Store;favorites:string
 }
 type CardProps={p:Product;favorite:boolean;toggle:(id:string)=>void;track:(id:string,k:'view'|'click')=>void}
 function ProductCard({p,favorite,toggle,track}:CardProps){
+ const status=productStatus(p)
  return <article className="product-card">
  <div className={'card-art tone-'+p.tone}>
  <Link to={'/product/'+encodeURIComponent(p.id)} className="art-link" onClick={()=>track(p.id,'click')} aria-label={'View '+p.name}>
  {p.image?<img src={p.image} alt={p.name+' perfume bottle'} loading="lazy"/>:<Bottle tone={p.tone} name={p.name}/>}
  </Link>
- {p.bestseller&&<span className="badge">Bestseller</span>}
+ {status!=='Available'?<span className="badge status-badge">{status}</span>:p.bestseller&&<span className="badge">Bestseller</span>}
  <button className={'favorite '+(favorite?'selected':'')} aria-label={favorite?'Remove from wishlist':'Save to wishlist'} onClick={()=>toggle(p.id)}><Heart size={17} fill={favorite?'currentColor':'none'}/></button>
  </div>
  <div className="card-body"><div className="card-meta">{p.family} <span>·</span> {p.size} ML</div>
@@ -130,7 +132,7 @@ function ProductPage({store,favorites,toggle,track}:{store:Store;favorites:strin
  return <main className="section-wrap inner-page"><Link className="back-link" to="/collection"><ArrowLeft size={16}/> Collection</Link>
  <div className="detail-grid"><div className={'detail-art tone-'+p.tone}>{p.image?<img src={p.image} alt={p.name}/>:<Bottle tone={p.tone} name={p.name}/>}</div>
  <div><div className="eyebrow"><span className="short-line"/> {p.id}</div><h1 className="detail-title">{p.name}</h1><p className="muted">{p.concentration} · {p.size} ml · {p.family}</p>
- <div className="detail-price">{money(p.price)}</div><p className="description">{p.description}</p><span className="badge inline">{p.stock>0?p.status:p.status==='Coming soon'?p.status:'Sold out'}</span>
+ <div className="detail-price">{money(p.price)}</div><p className="description">{p.description}</p><span className="badge inline">{productStatus(p)}</span>
  <div className="detail-actions"><WhatsAppButton p={p} track={track}/><button className="outline-button" onClick={()=>toggle(p.id)}><Heart size={17} fill={favorites.includes(p.id)?'currentColor':'none'}/> Wishlist</button></div>
  <h3>Fragrance notes</h3><div className="notes">{[['Top',p.top],['Heart',p.middle],['Base',p.base]].map(([a,b])=><div key={a}><strong>{a}</strong><span>{b||'—'}</span></div>)}</div>
  </div></div></main>
@@ -140,13 +142,20 @@ function OfferPopup({store,ready}:{store:Store;ready:boolean}){
  const offer=store.settings.offer
  const {pathname}=useLocation()
  useEffect(()=>{if(ready&&pathname==='/'&&offer.enabled&&!sessionStorage.getItem('yashora-offer-seen')){const t=setTimeout(()=>setOpen(true),700);return()=>clearTimeout(t)}},[ready,pathname,offer.enabled])
- const close=()=>{setOpen(false);sessionStorage.setItem('yashora-offer-seen','1')}
+ const close=useCallback(()=>{setOpen(false);try{sessionStorage.setItem('yashora-offer-seen','1')}catch{}},[])
+ useEffect(()=>{
+  if(!open)return
+  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}
+  window.addEventListener('keydown',onKey)
+  return()=>window.removeEventListener('keydown',onKey)
+ },[open,close])
  if(!open||pathname!=='/'||!offer.enabled)return null
- return <div className="modal-backdrop" onClick={close}><div role="dialog" aria-modal="true" aria-label={offer.title} className={'offer-modal preset-'+offer.preset.toLowerCase().replace(/ /g,'-')} onClick={e=>e.stopPropagation()}>
+ const target=offer.productId&&store.products.some(p=>p.id===offer.productId)?'/product/'+encodeURIComponent(offer.productId):'/collection'
+ return <div className="modal-backdrop" onClick={close}><div role="dialog" aria-modal="true" aria-label={offer.title} className={'offer-modal preset-'+offer.preset.toLowerCase().replace(/\s+/g,'-')} onClick={e=>e.stopPropagation()}>
  <button className="modal-close" onClick={close} aria-label="Close offer"><X size={20}/></button>
  {offer.image&&<img className="offer-image" src={offer.image} alt="Offer"/>}
  <div className="offer-content"><div className="eyebrow"><Sparkles size={14}/> SPECIAL OFFER</div><h2>{offer.title}</h2><p>{offer.text}</p>
- <Link className="gold-button" onClick={close} to={offer.productId?'/product/'+encodeURIComponent(offer.productId):'/collection'}>{offer.action||'Explore collection'} <ArrowRight size={16}/></Link></div>
+ <Link className="gold-button" onClick={close} to={target}>{offer.action||'Explore collection'} <ArrowRight size={16}/></Link></div>
  </div></div>
 }
 function Footer(){return <footer><div className="footer-inner"><div><span className="footer-brand">Yashora Perfumes</span><p>Luxury in Every Spray.</p></div><div className="footer-links"><Link to="/collection">Collection</Link><a href={whatsapp()} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={14}/></a></div></div><div className="copyright">© {new Date().getFullYear()} Yashora Perfumes · India</div></footer>}

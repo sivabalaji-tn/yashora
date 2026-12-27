@@ -36,18 +36,20 @@ export function Bottle({tone='amber',name='Royal Oud',className=''}:{tone?:strin
  <path d="M171 237 L180 229 L189 237 L180 245Z M171 237 H189 M175 237 L180 245 L185 237" fill="none" stroke="#d7b36d" strokeWidth="1"/>
  <text x="180" y="265" fill="#f7d993" textAnchor="middle" fontFamily="Georgia,serif" fontSize="15" letterSpacing="3">YASHORA</text>
  <path d="M132 276 H228" stroke="#a9844a" strokeWidth=".7"/>
- <text x="180" y="296" fill="#f4dcaa" textAnchor="middle" fontFamily="Georgia,serif" fontSize={name.length>15?10:13} letterSpacing="1.2">{name.toUpperCase()}</text>
+ <text x="180" y="296" fill="#f4dcaa" textAnchor="middle" fontFamily="Georgia,serif" fontSize={name.length>20?8:name.length>15?10:13} letterSpacing="1.2">{name.toUpperCase()}</text>
  <text x="180" y="316" fill="#c4a36a" textAnchor="middle" fontFamily="Georgia,serif" fontSize="7" letterSpacing="2">EAU DE PARFUM</text>
  </svg>
 }
 export function HeroScene({name="Royal Oud",tone="amber"}:{name?:string;tone?:string}) {
+ const id = useId().replace(/:/g,'')
+ const ref = (n:string)=>'url(#'+id+n+')'
  return <svg className="hero-scene" viewBox="0 0 680 510" role="img" aria-label={name + " perfume on a gold-lit pedestal"}>
  <defs>
-  <radialGradient id="halo"><stop stopColor="#a86b24" stopOpacity=".64"/><stop offset=".42" stopColor="#75471d" stopOpacity=".35"/><stop offset="1" stopColor="#1b110b" stopOpacity="0"/></radialGradient>
-  <linearGradient id="plinth"><stop stopColor="#110e0a"/><stop offset=".22" stopColor="#47321b"/><stop offset=".5" stopColor="#6a4c27"/><stop offset=".8" stopColor="#2b1d0f"/><stop offset="1" stopColor="#0b0907"/></linearGradient>
-  <linearGradient id="topstone" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#8f6938"/><stop offset=".5" stopColor="#332619"/><stop offset="1" stopColor="#110d09"/></linearGradient>
+  <radialGradient id={id+'halo'}><stop stopColor="#a86b24" stopOpacity=".64"/><stop offset=".42" stopColor="#75471d" stopOpacity=".35"/><stop offset="1" stopColor="#1b110b" stopOpacity="0"/></radialGradient>
+  <linearGradient id={id+'plinth'}><stop stopColor="#110e0a"/><stop offset=".22" stopColor="#47321b"/><stop offset=".5" stopColor="#6a4c27"/><stop offset=".8" stopColor="#2b1d0f"/><stop offset="1" stopColor="#0b0907"/></linearGradient>
+  <linearGradient id={id+'topstone'} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#8f6938"/><stop offset=".5" stopColor="#332619"/><stop offset="1" stopColor="#110d09"/></linearGradient>
  </defs>
- <ellipse cx="353" cy="238" rx="325" ry="255" fill="url(#halo)"/>
+ <ellipse cx="353" cy="238" rx="325" ry="255" fill={ref('halo')}/>
  <g fill="none" stroke="#b18a4d">
   <path d="M108 395 V228 A226 226 0 0 1 560 228 V395" opacity=".35"/>
   <path d="M124 395 V230 A210 210 0 0 1 544 230 V395" opacity=".22"/>
@@ -57,8 +59,8 @@ export function HeroScene({name="Royal Oud",tone="amber"}:{name?:string;tone?:st
  <g opacity=".6" fill="#e5b45e">
  {Array.from({length:34},(_,i)=><circle key={i} cx={105+(i*73)%490} cy={38+(i*47)%340} r={i%5===0?1.7:.8}/>)}
  </g>
- <path d="M122 395 Q335 366 559 395 L559 437 Q339 478 122 438Z" fill="url(#plinth)" stroke="#75552b" strokeWidth="1"/>
- <ellipse cx="340" cy="395" rx="218" ry="28" fill="url(#topstone)" stroke="#aa8147" strokeWidth="1.4"/>
+ <path d="M122 395 Q335 366 559 395 L559 437 Q339 478 122 438Z" fill={ref('plinth')} stroke="#75552b" strokeWidth="1"/>
+ <ellipse cx="340" cy="395" rx="218" ry="28" fill={ref('topstone')} stroke="#aa8147" strokeWidth="1.4"/>
  <path d="M124 430 Q340 471 557 430" stroke="#b38a49" opacity=".55" fill="none"/>
  <svg x="175" y="5" width="330" height="402" viewBox="0 0 360 440"><Bottle name={name} tone={tone}/></svg>
  </svg>
