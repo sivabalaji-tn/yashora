@@ -73,6 +73,14 @@ svg{flex-shrink:0}
 .tone-rose{background:radial-gradient(ellipse at 50% 40%,#68403c,#332020 48%,#1b1412 88%)}
 .tone-gold{background:radial-gradient(ellipse at 50% 40%,#66502b,#332716 48%,#1b160e 88%)}
 .tone-citrus{background:radial-gradient(ellipse at 50% 40%,#58502a,#292615 48%,#16150e 88%)}
+.tone-ruby{background:radial-gradient(ellipse at 50% 40%,#68242e,#32151a 48%,#180f11 88%)}
+.tone-emerald{background:radial-gradient(ellipse at 50% 40%,#234f3c,#142b21 48%,#0d1713 88%)}
+.tone-sapphire{background:radial-gradient(ellipse at 50% 40%,#214063,#132236 48%,#0d121a 88%)}
+.tone-violet{background:radial-gradient(ellipse at 50% 40%,#4c3168,#261836 48%,#140f19 88%)}
+.tone-pearl{background:radial-gradient(ellipse at 50% 40%,#5b5e63,#2e2f32 48%,#161617 88%)}
+.tone-sandal{background:radial-gradient(ellipse at 50% 40%,#68533b,#35291d 48%,#19140f 88%)}
+.tone-teal{background:radial-gradient(ellipse at 50% 40%,#205254,#132b2d 48%,#0c1718 88%)}
+.tone-noir{background:radial-gradient(ellipse at 50% 40%,#3c3631,#1e1b18 48%,#0f0e0d 88%)}
 .card-art:after,.detail-art:after{content:'';position:absolute;pointer-events:none;z-index:-1;bottom:8%;left:13%;right:13%;height:12%;border-radius:50%;background:#08060480;filter:blur(9px)}
 .card-art{height:clamp(185px,21vw,310px)}
 .art-link{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
@@ -407,3 +415,29 @@ textarea{resize:vertical}
 .speed-label{font-size:12px;color:#cfc1ab;font-weight:700}
 @media(max-width:760px){.motion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.tab-badge{margin-left:4px}.enquiry-card{padding:14px}.enquiry-actions a{flex:1;justify-content:center}}
+
+/* Product Editor Bottle Designer & Color Swatches */
+.bottle-designer{background:#120f0c;border:1px solid #3c3020;border-radius:9px;padding:16px;margin-bottom:16px}
+.bottle-designer-head,.color-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:11px}
+.designer-label{font-size:12px;font-weight:800;letter-spacing:.04em;color:#ebd197;text-transform:uppercase}
+.designer-hint,.color-current{font-size:11px;color:#a99d8d}
+.color-current{color:#f0d28e;font-weight:700}
+.bottle-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bottle-option{position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;padding:10px;border-radius:8px;border:1px solid #3e3222;background:#17130e;transition:border-color .18s,background .18s,transform .18s}
+.bottle-option:hover{border-color:#7d6237;background:#1f1912}
+.bottle-option.active{border-color:var(--gold-light);background:#251c12;box-shadow:0 0 0 1px #e8c67e55}
+.bottle-thumb{height:175px;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px;border:1px solid #2f261b;overflow:hidden}
+.bottle-thumb svg{height:100%;width:100%}
+.bottle-option-copy{display:flex;flex-direction:column;gap:2px;padding:0 2px}
+.bottle-option-copy strong{font-size:13px;color:#f3e1b5}
+.bottle-option-copy span{font-size:11px;color:#a69b8b}
+.bottle-check{position:absolute;top:16px;right:16px;width:24px;height:24px;border-radius:50%;background:var(--gold-light);color:#181006;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 10px #0008}
+.color-picker-block{margin-top:14px;padding-top:13px;border-top:1px solid #2f261b}
+.color-swatch-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.color-swatch{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px;border-radius:6px;border:1px solid #382e20;background:#16120e;transition:border-color .15s,background .15s,transform .15s}
+.color-swatch:hover{border-color:#7d6237;background:#211a12;transform:translateY(-1px)}
+.color-swatch.active{border-color:var(--gold-light);background:#2b2114;box-shadow:0 0 0 1px #f0d28e44}
+.swatch-dot{width:28px;height:28px;border-radius:50%;border:1.5px solid #ffffff38;box-shadow:inset 0 2px 4px #ffffff40,0 2px 6px #0007}
+.swatch-name{font-size:10px;font-weight:700;color:#cfc2ad;line-height:1}
+.color-swatch.active .swatch-name{color:#f5dda1}
+@media(max-width:560px){.bottle-style-grid{grid-template-columns:1fr}.bottle-thumb{height:155px}.color-swatch-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

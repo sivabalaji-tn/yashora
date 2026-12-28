@@ -1,9 +1,25 @@
 import { createClient } from '@supabase/supabase-js'
 
+export type BottleStyle = 'spray' | 'attar'
+export type BottleColor = { id: string; label: string; light: string; mid: string; dark: string }
+export const BOTTLE_COLORS: BottleColor[] = [
+ { id: 'amber', label: 'Royal Amber', light: '#ffe6a0', mid: '#b66a17', dark: '#4b2209' },
+ { id: 'gold', label: 'Honey Gold', light: '#fff0b5', mid: '#c6913e', dark: '#573615' },
+ { id: 'rose', label: 'Velvet Rose', light: '#ffd0c7', mid: '#b65e62', dark: '#50282d' },
+ { id: 'citrus', label: 'Citrus Mist', light: '#fff4a7', mid: '#b9a23d', dark: '#534918' },
+ { id: 'ruby', label: 'Crimson Ruby', light: '#ffc2c8', mid: '#a82c3f', dark: '#47111a' },
+ { id: 'emerald', label: 'Emerald Oud', light: '#b7f2d0', mid: '#237855', dark: '#0d3625' },
+ { id: 'sapphire', label: 'Midnight Blue', light: '#b8dcff', mid: '#255c99', dark: '#0f2745' },
+ { id: 'violet', label: 'Royal Violet', light: '#e5ccff', mid: '#6e4099', dark: '#301947' },
+ { id: 'pearl', label: 'Crystal Clear', light: '#ffffff', mid: '#d8dde3', dark: '#8d96a1' },
+ { id: 'sandal', label: 'Soft Sandal', light: '#fff4e3', mid: '#cfa982', dark: '#6d4f37' },
+ { id: 'teal', label: 'Ocean Aqua', light: '#bdf5f0', mid: '#1e8587', dark: '#0b3c3f' },
+ { id: 'noir', label: 'Smoked Noir', light: '#d6ccc0', mid: '#4b4137', dark: '#171310' }
+]
 export type Product = {
  id: string; name: string; family: string; concentration: string; size: number; price: number;
  stock: number; description: string; top: string; middle: string; base: string;
- image: string; tone: string; featured: boolean; bestseller: boolean; status: 'Available' | 'Coming soon' | 'Sold out'
+ image: string; tone: string; bottleStyle?: BottleStyle; featured: boolean; bestseller: boolean; status: 'Available' | 'Coming soon' | 'Sold out'
 }
 export type AnnouncementStyle = 'static' | 'scroll' | 'shimmer' | 'glow'
 export type AnnouncementSpeed = 'slow' | 'normal' | 'fast'

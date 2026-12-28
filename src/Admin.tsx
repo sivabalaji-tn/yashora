@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
 import { AnnouncementBar } from './Announcement'
+import { Bottle } from './Bottle'
 import {
- type Store, type Product, type Settings, type Offer, type Bill, type BillLine, type Enquiry, type EnquiryStatus, type AnnouncementStyle, type AnnouncementSpeed,
- LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin, getAnnouncementStyle,
+ type Store, type Product, type Settings, type Offer, type Bill, type BillLine, type Enquiry, type EnquiryStatus, type AnnouncementStyle, type AnnouncementSpeed, type BottleStyle,
+ BOTTLE_COLORS, LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin, getAnnouncementStyle,
  saveProduct, removeProduct, saveSettings, saveBill, removeBill, updateEnquiry, removeEnquiry, telLink, customerWhatsApp, uploadImage, money
 } from './data'
 
@@ -194,7 +195,7 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
 
  function newProduct() {
   const max = Math.max(0, ...store.products.map(p => Number(p.id.replace(/^YP-/, '')) || 0))
-  setEdit({ id: 'YP-' + String(max + 1).padStart(3, '0'), name: '', family: 'Oud', concentration: 'Eau de Parfum', size: 50, price: 0, stock: 0, description: '', top: '', middle: '', base: '', image: '', tone: 'amber', featured: false, bestseller: false, status: 'Available' })
+  setEdit({ id: 'YP-' + String(max + 1).padStart(3, '0'), name: '', family: 'Oud', concentration: 'Attar Oil', size: 12, price: 0, stock: 0, description: '', top: '', middle: '', base: '', image: '', tone: 'amber', bottleStyle: 'attar', featured: false, bestseller: false, status: 'Available' })
  }
 
  const { views, clicks, counts } = useMemo(() => {
@@ -305,19 +306,55 @@ function ProductEditor({ product, existing, onClose, onSave }: { product: Produc
 
  return <div className="modal-backdrop" onClick={onClose}><div className="editor-modal" role="dialog" aria-modal="true" aria-label="Product editor" onClick={e => e.stopPropagation()}>
   <div className="panel-head"><h2>{existing ? 'Edit product' : 'Add product'}</h2><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
-  <form onSubmit={e => void submit(e)}><div className="form-grid">
+  <form onSubmit={e => void submit(e)}>
+   <div className="bottle-designer">
+    <div className="bottle-designer-head">
+     <span className="designer-label">Bottle design</span>
+     <span className="designer-hint">{p.image ? 'Custom photo uploaded — remove photo to show illustration' : 'Live preview updates with name & colour'}</span>
+    </div>
+    <div className="bottle-style-grid">
+     {([
+      { id: 'attar', title: 'Small Attar Bottle', sub: 'Fluted glass · Gold diamond cap' },
+      { id: 'spray', title: 'Spray Bottle', sub: 'Classic glass · Black ribbed cap' }
+     ] as { id: BottleStyle; title: string; sub: string }[]).map(opt => {
+      const selected = (p.bottleStyle || 'spray') === opt.id
+      return <button type="button" key={opt.id} className={'bottle-option' + (selected ? ' active' : '')} onClick={() => change('bottleStyle', opt.id)}>
+       <div className={'bottle-thumb tone-' + p.tone}>
+        <Bottle tone={p.tone} name={p.name || 'Yashora'} bottleStyle={opt.id} concentration={opt.id === 'attar' ? (p.bottleStyle === 'attar' && p.concentration ? p.concentration : 'Attar Oil') : (p.bottleStyle === 'spray' && p.concentration ? p.concentration : 'Eau de Parfum')} />
+       </div>
+       <div className="bottle-option-copy">
+        <strong>{opt.title}</strong>
+        <span>{opt.sub}</span>
+       </div>
+       {selected && <span className="bottle-check" aria-hidden="true"><Check size={13} /></span>}
+      </button>
+     })}
+    </div>
+    <div className="color-picker-block">
+     <div className="color-picker-head">
+      <span className="designer-label">Bottle colour</span>
+      <span className="color-current">{BOTTLE_COLORS.find(c => c.id === p.tone)?.label || p.tone}</span>
+     </div>
+     <div className="color-swatch-grid">
+      {BOTTLE_COLORS.map(c => <button type="button" key={c.id} className={'color-swatch' + (p.tone === c.id ? ' active' : '')} onClick={() => change('tone', c.id)} title={c.label} aria-label={c.label} aria-pressed={p.tone === c.id}>
+       <span className="swatch-dot" style={{ background: `linear-gradient(135deg, ${c.light} 0%, ${c.mid} 55%, ${c.dark} 100%)` }} />
+       <span className="swatch-name">{c.label.split(' ').pop()}</span>
+      </button>)}
+     </div>
+    </div>
+   </div>
+   <div className="form-grid">
    <Field label="Product ID"><input value={p.id} disabled /></Field>
    <Field label="Product name"><input required value={p.name} onChange={e => change('name', e.target.value)} /></Field>
    <Field label="Fragrance family"><input required value={p.family} onChange={e => change('family', e.target.value)} /></Field>
-   <Field label="Concentration"><input value={p.concentration} onChange={e => change('concentration', e.target.value)} /></Field>
+   <Field label="Concentration"><input value={p.concentration} onChange={e => change('concentration', e.target.value)} placeholder={(p.bottleStyle || 'spray') === 'attar' ? 'Attar Oil' : 'Eau de Parfum'} /></Field>
    <Field label="Size (ml)"><input type="number" min="1" required value={p.size} onChange={e => change('size', Math.max(0, Number(e.target.value) || 0))} /></Field>
    <Field label="Price (₹)"><input type="number" min="0" step=".01" required value={p.price} onChange={e => change('price', Math.max(0, Number(e.target.value) || 0))} /></Field>
    <Field label="Stock (bottles)"><input type="number" min="0" step="1" required value={p.stock} onChange={e => change('stock', Math.max(0, Math.floor(Number(e.target.value) || 0)))} /></Field>
    <Field label="Availability"><select value={p.status} onChange={e => change('status', e.target.value as Product['status'])}>{['Available', 'Coming soon', 'Sold out'].map(s => <option key={s}>{s}</option>)}</select></Field>
    {(['top', 'middle', 'base'] as const).map(k => <Field key={k} label={k[0].toUpperCase() + k.slice(1) + ' notes'}><input value={p[k]} onChange={e => change(k, e.target.value)} /></Field>)}
-   <Field label="Illustration colour"><select value={p.tone} onChange={e => change('tone', e.target.value)}>{['amber', 'rose', 'gold', 'citrus'].map(c => <option key={c}>{c}</option>)}</select></Field>
   </div><Field label="Description"><textarea rows={3} value={p.description} onChange={e => change('description', e.target.value)} /></Field>
-   <Field label="Bottle photo (max 5 MB)"><input type="file" accept="image/*" onChange={e => void image(e.target.files?.[0])} /></Field>
+   <Field label="Custom bottle photo (optional, max 5 MB)"><input type="file" accept="image/*" onChange={e => void image(e.target.files?.[0])} /></Field>
    {p.image && <div className="image-preview"><img src={p.image} alt="Bottle preview" /><button type="button" className="outline-button" onClick={() => change('image', '')}>Remove image</button></div>}
    <div className="action-row"><label className="check-label"><input type="checkbox" checked={p.featured} onChange={e => change('featured', e.target.checked)} /> Featured</label><label className="check-label"><input type="checkbox" checked={p.bestseller} onChange={e => change('bestseller', e.target.checked)} /> Bestseller</label></div>
    {err && <p className="form-error" role="alert">{err}</p>}<button className="gold-button" disabled={busy || saving}><Check size={16} /> {busy ? 'Uploading…' : saving ? 'Saving…' : 'Save product'}</button>

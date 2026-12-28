@@ -76,7 +76,7 @@ function Home({store,favorites,toggle,track,ready}:{store:Store;favorites:string
  <div className="hero-buttons"><Link to="/collection" className="gold-button">Explore Collection <ArrowRight size={18}/></Link></div>
  </div>
  <div className="hero-art">
- {active?.image?<div className="hero-upload"><img src={active.image} alt={active.name}/></div>:<HeroScene name={active?.name || 'Royal Oud'} tone={active?.tone || 'amber'}/>}
+ {active?.image?<div className="hero-upload"><img src={active.image} alt={active.name}/></div>:<HeroScene name={active?.name || 'Royal Oud'} tone={active?.tone || 'amber'} bottleStyle={active?.bottleStyle || 'spray'} concentration={active?.concentration}/>}
  {active&&<div className="slide-controls"><span className="slide-name">{active.name}</span><span className="slide-index">{String(slide%featured.length+1).padStart(2,'0')} <i>/</i> {String(featured.length).padStart(2,'0')}</span>
  {featured.length>1&&<><button aria-label="Previous fragrance" onClick={()=>setSlide((slide-1+featured.length)%featured.length)}><ChevronLeft size={17}/></button>
  <button aria-label="Next fragrance" onClick={()=>setSlide((slide+1)%featured.length)}><ChevronRight size={17}/></button></>}</div>}
@@ -95,7 +95,7 @@ function ProductCard({p,favorite,toggle,track}:CardProps){
  return <article className="product-card">
  <div className={'card-art tone-'+p.tone}>
  <Link to={'/product/'+encodeURIComponent(p.id)} className="art-link" onClick={()=>track(p.id,'click')} aria-label={'View '+p.name}>
- {p.image?<img src={p.image} alt={p.name+' perfume bottle'} loading="lazy"/>:<Bottle tone={p.tone} name={p.name}/>}
+ {p.image?<img src={p.image} alt={p.name+' perfume bottle'} loading="lazy"/>:<Bottle tone={p.tone} name={p.name} bottleStyle={p.bottleStyle || 'spray'} concentration={p.concentration}/>}
  </Link>
  {status!=='Available'?<span className="badge status-badge">{status}</span>:p.bestseller&&<span className="badge">Bestseller</span>}
  <button className={'favorite '+(favorite?'selected':'')} aria-label={favorite?'Remove from wishlist':'Save to wishlist'} onClick={()=>toggle(p.id)}><Heart size={17} fill={favorite?'currentColor':'none'}/></button>
@@ -139,7 +139,7 @@ function ProductPage({store,favorites,toggle,track,onEnquire}:{store:Store;favor
  useEffect(()=>setEnquireOpen(false),[p?.id])
  if(!p)return <main className="empty"><h2>Fragrance not found</h2><Link to="/collection" className="outline-button">Back to collection</Link></main>
  return <main className="section-wrap inner-page"><Link className="back-link" to="/collection"><ArrowLeft size={16}/> Collection</Link>
- <div className="detail-grid"><div className={'detail-art tone-'+p.tone}>{p.image?<img src={p.image} alt={p.name}/>:<Bottle tone={p.tone} name={p.name}/>}</div>
+ <div className="detail-grid"><div className={'detail-art tone-'+p.tone}>{p.image?<img src={p.image} alt={p.name}/>:<Bottle tone={p.tone} name={p.name} bottleStyle={p.bottleStyle || 'spray'} concentration={p.concentration}/>}</div>
  <div><div className="eyebrow"><span className="short-line"/> {p.id}</div><h1 className="detail-title">{p.name}</h1><p className="muted">{p.concentration} · {p.size} ml · {p.family}</p>
  <div className="detail-price">{money(p.price)}</div><p className="description">{p.description}</p><span className="badge inline">{productStatus(p)}</span>
  <div className="detail-actions">
