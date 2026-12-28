@@ -49,6 +49,7 @@ function Header({store,count}:{store:Store;count:number}){
  const [menu,setMenu]=useState(false)
  const {pathname}=useLocation()
  useEffect(()=>setMenu(false),[pathname])
+ if(pathname.startsWith('/admin'))return null
  return <>
  <AnnouncementBar settings={store.settings}/>
  <header className="header"><div className="nav-inner">
@@ -249,7 +250,11 @@ function OfferPopup({store,ready}:{store:Store;ready:boolean}){
  <Link className="gold-button" onClick={close} to={target}>{offer.action||'Explore collection'} <ArrowRight size={16}/></Link></div>
  </div></div>
 }
-function Footer(){return <footer><div className="footer-inner"><div><span className="footer-brand">Yashora Perfumes</span><p>Luxury in Every Spray.</p></div><div className="footer-links"><Link to="/collection">Collection</Link><a href={whatsapp()} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={14}/></a></div></div><div className="copyright">© {new Date().getFullYear()} Yashora Perfumes · India</div></footer>}
+function Footer(){
+ const {pathname}=useLocation()
+ if(pathname.startsWith('/admin'))return null
+ return <footer><div className="footer-inner"><div><span className="footer-brand">Yashora Perfumes</span><p>Luxury in Every Spray.</p></div><div className="footer-links"><Link to="/collection">Collection</Link><a href={whatsapp()} target="_blank" rel="noreferrer">WhatsApp <ArrowUpRight size={14}/></a></div></div><div className="copyright">© {new Date().getFullYear()} Yashora Perfumes · India</div></footer>
+}
 createRoot(document.getElementById('root')!).render(<App/>)
 
 

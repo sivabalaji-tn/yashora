@@ -214,7 +214,7 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
  const low = store.products.filter(p => p.stock <= 5)
  const newEnquiries = store.enquiries.filter(e => e.status === 'New').length
 
- return <main className="admin-layout"><aside className="admin-sidebar"><div className="admin-brand"><span className="eyebrow">YASHORA</span><h3>Management</h3></div>
+ return <main className="admin-layout"><aside className="admin-sidebar"><div className="admin-brand"><img src="/yashora-logo.png" alt="" /><div><span className="eyebrow">YASHORA</span><h3>Management</h3></div></div>
   {tabs.map(([t, I]) => <button key={t} className={tab === t ? 'admin-tab active' : 'admin-tab'} onClick={() => { setTab(t); setSearch('') }}><I size={18} /><span>{t}</span>{t === 'Enquiries' && newEnquiries > 0 && <span className="tab-badge">{newEnquiries}</span>}</button>)}
   <Link to="/" className="back-link"><ArrowLeft size={16} /> View website</Link>
   <button className="admin-tab signout-tab" onClick={onSignOut}><LogOut size={16} /> Sign out</button>

@@ -148,10 +148,11 @@ footer{border-top:1px solid var(--line);background:#0a0908;padding:30px 6.2% 16p
 .preset-image-spotlight{background:linear-gradient(135deg,#49351e,#0c0b09)!important}
 
 /* Management workspace */
-.admin-layout{max-width:1500px;margin:auto;display:grid;grid-template-columns:220px minmax(0,1fr);min-height:75vh}
+.admin-layout{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
 .admin-sidebar{background:#11100d;border-right:1px solid var(--line);padding:26px 14px;display:flex;flex-direction:column;gap:5px}
-.admin-brand{padding:4px 10px 20px;border-bottom:1px solid var(--line);margin-bottom:10px}
-.admin-brand h3{margin-top:5px}
+.admin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 20px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.admin-brand img{width:38px;height:38px;object-fit:cover;border-radius:50%;mix-blend-mode:screen;flex-shrink:0}
+.admin-brand h3{margin-top:2px;font-size:25px;line-height:1}
 .admin-tab{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid transparent;background:transparent;color:#bfb4a3;border-radius:5px;padding:11px 12px;font-size:13px;font-weight:600}
 .admin-tab.active{background:#302414;border-color:#70572e;color:#efd092}
 .admin-sidebar .back-link{margin:20px 10px 0}
@@ -243,7 +244,7 @@ textarea{resize:vertical}
  .detail-grid{grid-template-columns:1fr}.detail-art{height:300px}.detail-title{font-size:52px}
  .footer-inner{align-items:flex-start;flex-direction:column}.admin-layout{display:block}
  .admin-sidebar{flex-direction:row;overflow:auto;padding:8px;gap:4px;border-bottom:1px solid var(--line)}
- .admin-brand,.admin-sidebar .back-link{display:none}.admin-tab{white-space:nowrap;padding:8px;font-size:11px;gap:5px}
+ .admin-brand{display:none}.admin-sidebar .back-link{margin:0;white-space:nowrap;padding:8px;font-size:11px;gap:5px}.admin-tab{white-space:nowrap;padding:8px;font-size:11px;gap:5px}
  .admin-tab svg{width:15px}.admin-content{padding:16px 12px 30px}
  .form-grid{grid-template-columns:1fr}.bill-line{grid-template-columns:1fr 55px 75px 30px;gap:4px}
  .bill-line>strong{display:none}.bill-line .icon-button{width:28px;height:28px}.editor-modal{padding:16px}
@@ -320,7 +321,7 @@ textarea{resize:vertical}
 
 /* Admin sign-in appearance */
 .auth-page{
- min-height:calc(100vh - 110px);
+ min-height:100vh;
  background:radial-gradient(ellipse at 50% 30%,#342515 0%,#15110c 37%,#0c0b0a 75%);
  padding:40px 18px;
 }
