@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, UserRound, X } from 'lucide-react'
 import { AnnouncementBar } from './Announcement'
 import { Bottle } from './Bottle'
+import { OwnerProfile } from './OwnerProfile'
 import {
  type Store, type Product, type Settings, type Offer, type Bill, type BillLine, type Enquiry, type EnquiryStatus, type AnnouncementStyle, type AnnouncementSpeed, type BottleStyle,
  BOTTLE_COLORS, LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin, getAnnouncementStyle,
@@ -152,7 +153,7 @@ export function Admin(props: Props) {
  return <Dashboard {...props} onSignOut={() => void signOut()} loadError={loadErr} clearLoadError={() => setLoadErr('')} />
 }
 
-const tabs = [['Overview', LayoutDashboard], ['Enquiries', Inbox], ['Products', Package], ['Inventory', Boxes], ['Homepage', Megaphone], ['Offers', Sparkles], ['Analytics', BarChart3], ['Billing', FileText]] as const
+const tabs = [['Overview', LayoutDashboard], ['Enquiries', Inbox], ['Products', Package], ['Inventory', Boxes], ['Homepage', Megaphone], ['Offers', Sparkles], ['Analytics', BarChart3], ['Billing', FileText], ['Owner', UserRound]] as const
 
 function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError }: Props & { onSignOut: () => void; loadError: string; clearLoadError: () => void }) {
  const [tab, setTab] = useState('Overview')
@@ -246,6 +247,7 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
    <p className="muted">Shows the latest 5,000 recorded events (totals include events for removed products if any).</p>
    <button className="outline-button" onClick={() => void act(async () => { await reload(); notify('Activity refreshed') })}>Refresh activity</button></div>}
   {tab === 'Billing' && <Billing store={store} update={update} notify={notify} />}
+  {tab === 'Owner' && <OwnerProfile store={store} onNavigate={t => { setTab(t); setSearch('') }} notify={notify} />}
  </div>
   {edit && <ProductEditor key={edit.id} product={edit} existing={store.products.some(p => p.id === edit.id)} onClose={() => setEdit(null)} onSave={p => act(() => putProduct(p))} />}
   {notice && <div className="toast" role="status">{notice}</div>}
