@@ -5,8 +5,11 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronLeft, Chevron
 import { Bottle, HeroScene } from './Bottle'
 import { AnnouncementBar } from './Announcement'
 import { Admin } from './Admin'
+import { captureTrafficSource, getTrafficSource } from './alerts'
 import { initial, localRead, localWrite, loadStore, productStatus, supabase, saveActivity, saveEnquiry, whatsapp, money, type Product, type Store, type Activity, type Enquiry } from './data'
 import './style.css'
+
+captureTrafficSource()
 
 function App() {
  const [store,setStore] = useState<Store>(()=>supabase?{...structuredClone(initial),products:[]}:localRead())
@@ -181,7 +184,8 @@ function EnquiryModal({product,onClose,onSubmit}:{product:Product;onClose:()=>vo
    phone:ph,
    message:message.trim(),
    status:'New',
-   at:new Date().toISOString()
+   at:new Date().toISOString(),
+   source:getTrafficSource()
   }
   setBusy(true)
   try{

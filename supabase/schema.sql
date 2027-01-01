@@ -169,3 +169,16 @@ on conflict (id) do nothing;
 insert into public.admin_users (user_id)
 select id from auth.users where lower(email) = 'business@yashora.com'
 on conflict (user_id) do nothing;
+
+-- 8. Enable Realtime live alerts for customer enquiries (safe to re-run)
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'enquiries'
+  ) then
+    alter publication supabase_realtime add table public.enquiries;
+  end if;
+end $$;

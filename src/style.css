@@ -504,3 +504,24 @@ textarea{resize:vertical}
 .shortcut-tile small{font-size:11px;color:#a59886}
 @media(max-width:1060px){.owner-hero,.owner-grid{grid-template-columns:1fr}.owner-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.owner-brand-block{flex-direction:column;text-align:center}.owner-brand-copy .eyebrow{justify-content:center}.owner-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.shortcut-grid{grid-template-columns:1fr}}
+
+/* Live Realtime Alerts & Traffic Source Badges */
+.heading-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-pill{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid #493a26;background:#1a150f;color:#d6c7ad}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#b89c68;flex-shrink:0}
+.live-pill.status-live{border-color:#3f7553;background:#142419;color:#a5e6ba}
+.live-pill.status-live .live-dot{background:#52d681;box-shadow:0 0 0 0 #52d68188;animation:yashora-pulse 2s infinite}
+.live-pill.status-connecting{border-color:#7d6233;background:#261e12;color:#f0cf88}
+.live-pill.status-connecting .live-dot{background:#f0c45e}
+.live-pill.status-offline{border-color:#754136;background:#281714;color:#ffc4b5}
+.live-pill.status-offline .live-dot{background:#e06e58}
+@keyframes yashora-pulse{0%{box-shadow:0 0 0 0 #52d68180}70%{box-shadow:0 0 0 7px #52d68100}100%{box-shadow:0 0 0 0 #52d68100}}
+.alert-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#120f0c;border:1px solid #3c3020;border-radius:8px;padding:12px 14px;margin:12px 0 4px}
+.alert-toolbar-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.alert-hint{font-size:12px;color:#a99c89}
+.alert-btn{padding:8px 12px;font-size:12px;gap:6px}
+.outline-button.sound-active{border-color:#735a31;color:#f0d28e;background:#251c11}
+.notif-on-pill,.notif-blocked-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:7px 11px;border-radius:4px}
+.notif-on-pill{background:#14251a;border:1px solid #3f7553;color:#a6e6bb}
+.notif-blocked-pill{background:#2b1815;border:1px solid #7f4033;color:#ffc7b8}
+.source-pill{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#1d1a16;border:1px solid #493f32;color:#cbbba0;letter-spacing:.02em}

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, Boxes, Check, Eye, EyeOff, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bell, BellOff, BellRing, Boxes, Check, Eye, EyeOff, FileText, Globe, Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, Package, Phone, Plus, Printer, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, UserRound, Volume2, VolumeX, X } from 'lucide-react'
 import { AnnouncementBar } from './Announcement'
 import { Bottle } from './Bottle'
 import { OwnerProfile } from './OwnerProfile'
+import {
+ getAlertSoundEnabled, getNotificationPermission, playAlertChime,
+ requestNotificationPermission, setAlertSoundEnabled, showEnquiryNotification, type AlertPermission
+} from './alerts'
 import {
  type Store, type Product, type Settings, type Offer, type Bill, type BillLine, type Enquiry, type EnquiryStatus, type AnnouncementStyle, type AnnouncementSpeed, type BottleStyle,
  BOTTLE_COLORS, LOCAL_ADMIN_SESSION_KEY, supabase, verifyLocalAdmin, getAnnouncementStyle,
@@ -160,14 +164,149 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
  const [notice, setNotice] = useState('')
  const [edit, setEdit] = useState<Product | null>(null)
  const [search, setSearch] = useState('')
+ const [notifPerm, setNotifPerm] = useState<AlertPermission>(() => getNotificationPermission())
+ const [soundOn, setSoundOn] = useState<boolean>(() => getAlertSoundEnabled())
+ const [liveState, setLiveState] = useState<'connecting' | 'live' | 'offline'>(supabase ? 'connecting' : 'live')
+ const [unseenAlerts, setUnseenAlerts] = useState(0)
  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+ const baseTitle = useRef<string>(typeof document !== 'undefined' ? document.title : 'Yashora Perfumes')
+ const seenEnquiryIds = useRef<Set<string>>(new Set(store.enquiries.map(e => e.id)))
+ const soundRef = useRef(soundOn)
+ const notifyRef = useRef<(s: string) => void>(() => {})
 
- useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+ useEffect(() => { soundRef.current = soundOn }, [soundOn])
+ useEffect(() => {
+  for (const e of store.enquiries) seenEnquiryIds.current.add(e.id)
+ }, [store.enquiries])
 
- function notify(s: string) {
+ useEffect(() => () => {
+  if (toastTimer.current) clearTimeout(toastTimer.current)
+  document.title = baseTitle.current
+ }, [])
+
+ const notify = (s: string) => {
   setNotice(s)
   if (toastTimer.current) clearTimeout(toastTimer.current)
-  toastTimer.current = setTimeout(() => setNotice(''), 4000)
+  toastTimer.current = setTimeout(() => setNotice(''), 5000)
+ }
+ notifyRef.current = notify
+
+ // Clear unseen tab title alert when window becomes visible again
+ useEffect(() => {
+  const clear = () => {
+   if (!document.hidden) setUnseenAlerts(0)
+  }
+  document.addEventListener('visibilitychange', clear)
+  window.addEventListener('focus', clear)
+  return () => {
+   document.removeEventListener('visibilitychange', clear)
+   window.removeEventListener('focus', clear)
+  }
+ }, [])
+
+ useEffect(() => {
+  document.title = unseenAlerts > 0 ? `(${unseenAlerts}) New Enquiry | Yashora Admin` : baseTitle.current
+ }, [unseenAlerts])
+
+ // Handle a newly arrived customer enquiry (toast + sound + native browser notification)
+ const handleIncomingEnquiry = useRef<(enq: Enquiry) => void>(() => {})
+ handleIncomingEnquiry.current = (enq: Enquiry) => {
+  if (!enq?.id || seenEnquiryIds.current.has(enq.id)) return
+  seenEnquiryIds.current.add(enq.id)
+  update(s => ({ ...s, enquiries: [enq, ...s.enquiries.filter(x => x.id !== enq.id)] }))
+  if (soundRef.current) playAlertChime()
+  notifyRef.current(`New enquiry from ${enq.customerName} for ${enq.productName}!`)
+  if (document.hidden) setUnseenAlerts(n => n + 1)
+  showEnquiryNotification(enq, () => {
+   setTab('Enquiries')
+   setSearch('')
+   setUnseenAlerts(0)
+  })
+ }
+
+ // Live Supabase Realtime listener (plus cross-tab localStorage listener in local preview mode)
+ useEffect(() => {
+  if (supabase) {
+   const client = supabase
+   setLiveState('connecting')
+   const channel = client
+    .channel('yashora-enquiries-live')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'enquiries' }, payload => {
+     const enq = (payload.new as { data?: Enquiry } | null)?.data
+     if (enq?.id) handleIncomingEnquiry.current(enq)
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'enquiries' }, payload => {
+     const enq = (payload.new as { data?: Enquiry } | null)?.data
+     if (enq?.id) {
+      update(s => ({ ...s, enquiries: s.enquiries.map(x => x.id === enq.id ? enq : x) }))
+     }
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'enquiries' }, payload => {
+     const oldId = (payload.old as { id?: string } | null)?.id
+     if (oldId) {
+      update(s => ({ ...s, enquiries: s.enquiries.filter(x => x.id !== oldId) }))
+     }
+    })
+    .subscribe(status => {
+     if (status === 'SUBSCRIBED') setLiveState('live')
+     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setLiveState('offline')
+    })
+   return () => { void client.removeChannel(channel) }
+  }
+  const onStorage = (ev: StorageEvent) => {
+   if (ev.key !== 'yashora-catalogue-v1' || !ev.newValue) return
+   try {
+    const parsed = JSON.parse(ev.newValue) as { enquiries?: Enquiry[] }
+    if (!Array.isArray(parsed.enquiries)) return
+    for (const enq of parsed.enquiries) {
+     if (enq?.id && !seenEnquiryIds.current.has(enq.id)) {
+      handleIncomingEnquiry.current(enq)
+     }
+    }
+   } catch {}
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+ }, [update])
+
+ async function enableNotifications() {
+  const res = await requestNotificationPermission()
+  setNotifPerm(res)
+  if (res === 'granted') {
+   if (soundOn) playAlertChime()
+   notify('Browser notifications enabled!')
+  } else if (res === 'denied') {
+   notify('Notifications blocked — allow them in your browser site settings.')
+  } else if (res === 'unsupported') {
+   notify('This browser does not support desktop notifications.')
+  }
+ }
+
+ function toggleSound() {
+  const next = !soundOn
+  setSoundOn(next)
+  setAlertSoundEnabled(next)
+  if (next) playAlertChime()
+  notify(next ? 'Alert sound turned ON' : 'Alert sound muted')
+ }
+
+ function testAlert() {
+  if (soundOn) playAlertChime()
+  if (notifPerm === 'granted') {
+   showEnquiryNotification({
+    id: 'TEST-' + Date.now(),
+    productId: 'YP-001',
+    productName: 'Sample Fragrance',
+    customerName: 'Test Customer',
+    phone: '8015238009',
+    message: 'Live browser alert is working properly!',
+    status: 'New',
+    at: new Date().toISOString()
+   }, () => { setTab('Enquiries'); setSearch('') })
+   notify('Test notification & sound sent!')
+  } else {
+   notify('Sound played! Click "Enable notifications" to test popup alerts.')
+  }
  }
 
  async function act(fn: () => Promise<void>) {
@@ -220,7 +359,16 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
   <Link to="/" className="back-link"><ArrowLeft size={16} /> View website</Link>
   <button className="admin-tab signout-tab" onClick={onSignOut}><LogOut size={16} /> Sign out</button>
  </aside><div className="admin-content">
-  <div className="admin-heading"><div><div className="eyebrow">ADMIN WORKSPACE</div><h1>{tab}</h1></div>{!supabase && <span className="demo-pill">Local preview</span>}</div>
+  <div className="admin-heading">
+   <div><div className="eyebrow">ADMIN WORKSPACE</div><h1>{tab}</h1></div>
+   <div className="heading-pills">
+    <button type="button" className={'live-pill status-' + liveState} onClick={() => { setTab('Enquiries'); setSearch('') }} title="Live enquiry monitoring status">
+     <span className="live-dot" />
+     {liveState === 'live' ? 'Live alerts' : liveState === 'connecting' ? 'Connecting…' : 'Alerts offline'}
+    </button>
+    {!supabase && <span className="demo-pill">Local preview</span>}
+   </div>
+  </div>
   {!supabase && <p className="preview-note">Changes are saved in this browser. Connect Supabase to share the catalogue and admin data across devices.</p>}
   {loadError && <div className="admin-error" role="alert"><span>Unable to refresh admin data: {loadError}</span><button className="banner-close" onClick={clearLoadError} aria-label="Dismiss error"><X size={16} /></button></div>}
   {tab === 'Overview' && <>
@@ -228,7 +376,7 @@ function Dashboard({ store, update, reload, onSignOut, loadError, clearLoadError
    <div className="panel"><h3>Low stock</h3>{low.length ? low.map(p => <div className="table-row" key={p.id}><span>{p.name} · {p.id}</span><strong>{p.stock} left</strong></div>) : <p className="muted">All products have more than 5 bottles.</p>}<button className="outline-button" onClick={() => setTab('Inventory')}>Manage inventory</button></div>
    <div className="panel"><h3>Quick actions</h3><div className="action-row"><button className="gold-button" onClick={() => setTab('Enquiries')}><Inbox size={16} /> View enquiries{newEnquiries > 0 ? ` (${newEnquiries})` : ''}</button><button className="outline-button" onClick={newProduct}><Plus size={16} /> Add product</button><button className="outline-button" onClick={() => setTab('Billing')}><Printer size={16} /> Create bill</button><button className="outline-button" onClick={() => setTab('Offers')}>Manage offers</button></div></div>
   </>}
-  {tab === 'Enquiries' && <EnquiriesPanel enquiries={store.enquiries} update={update} reload={reload} notify={notify} />}
+  {tab === 'Enquiries' && <EnquiriesPanel enquiries={store.enquiries} update={update} reload={reload} notify={notify} notifPerm={notifPerm} soundOn={soundOn} liveState={liveState} onEnableNotif={() => void enableNotifications()} onToggleSound={toggleSound} onTestAlert={testAlert} />}
   {tab === 'Products' && <div className="panel"><div className="panel-head"><h3>Catalogue products</h3><button className="gold-button" onClick={newProduct}><Plus size={16} /> Add product</button></div>
    <label className="search-box"><Search size={16} /><input placeholder="Search by name or ID" value={search} onChange={e => setSearch(e.target.value)} /></label>
    {store.products.filter(p => (p.name + ' ' + p.id).toLowerCase().includes(search.toLowerCase())).map(p => <div className="table-row" key={p.id}><div><strong>{p.name}</strong><small>{p.id} · {p.family} · {money(p.price)}</small></div><div className="action-row"><button className="outline-button" onClick={() => setEdit(p)}>Edit</button><button className="icon-button" aria-label={'Delete ' + p.name} onClick={() => void act(() => delProduct(p))}><Trash2 size={16} /></button></div></div>)}
@@ -427,7 +575,19 @@ function HomepageEditor({ settings, onSave }: { settings: Settings; onSave: (s: 
  </div>
 }
 
-function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enquiry[]; update: Props['update']; reload: Props['reload']; notify: (s: string) => void }) {
+type EnquiriesPanelProps = {
+ enquiries: Enquiry[]
+ update: Props['update']
+ reload: Props['reload']
+ notify: (s: string) => void
+ notifPerm: AlertPermission
+ soundOn: boolean
+ liveState: 'connecting' | 'live' | 'offline'
+ onEnableNotif: () => void
+ onToggleSound: () => void
+ onTestAlert: () => void
+}
+function EnquiriesPanel({ enquiries, update, reload, notify, notifPerm, soundOn, liveState, onEnableNotif, onToggleSound, onTestAlert }: EnquiriesPanelProps) {
  const [filter, setFilter] = useState<'All' | EnquiryStatus>('All')
  const [search, setSearch] = useState('')
  const [busyId, setBusyId] = useState('')
@@ -435,7 +595,7 @@ function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enqu
 
  const filtered = enquiries.filter(e => {
   if (filter !== 'All' && e.status !== filter) return false
-  const hay = `${e.customerName} ${e.phone} ${e.productId} ${e.productName} ${e.message}`.toLowerCase()
+  const hay = `${e.customerName} ${e.phone} ${e.productId} ${e.productName} ${e.message} ${e.source || ''}`.toLowerCase()
   return hay.includes(search.toLowerCase())
  })
 
@@ -481,7 +641,23 @@ function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enqu
    <h3>Customer enquiries</h3>
    <button className="outline-button" disabled={refreshing} onClick={() => void refresh()}><RefreshCw size={15} /> {refreshing ? 'Refreshing…' : 'Refresh'}</button>
   </div>
-  <p className="muted">Enquiries submitted from product pages appear here. Call or reply on WhatsApp directly from each card.</p>
+  <p className="muted">Enquiries appear here in real time while this tab is open. Call or reply on WhatsApp directly from each card.</p>
+  <div className="alert-toolbar">
+   <div className="alert-toolbar-info">
+    <span className={'live-pill status-' + liveState}><span className="live-dot" />{liveState === 'live' ? 'Realtime connected' : liveState === 'connecting' ? 'Connecting…' : 'Realtime offline'}</span>
+    <span className="alert-hint">Keep this tab open or minimized to get instant alerts.</span>
+   </div>
+   <div className="action-row">
+    {notifPerm === 'granted' ? <span className="notif-on-pill"><BellRing size={14} /> Notifications ON</span>
+     : notifPerm === 'denied' ? <span className="notif-blocked-pill"><BellOff size={14} /> Blocked in browser</span>
+     : notifPerm === 'unsupported' ? null
+     : <button type="button" className="gold-button alert-btn" onClick={onEnableNotif}><Bell size={14} /> Enable notifications</button>}
+    <button type="button" className={'outline-button alert-btn' + (soundOn ? ' sound-active' : '')} onClick={onToggleSound}>
+     {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />} {soundOn ? 'Sound ON' : 'Muted'}
+    </button>
+    <button type="button" className="outline-button alert-btn" onClick={onTestAlert}>Test alert</button>
+   </div>
+  </div>
   <div className="enquiry-controls">
    <div className="chips">
     {(['All', 'New', 'Contacted', 'Closed'] as const).map(st => {
@@ -496,6 +672,7 @@ function EnquiriesPanel({ enquiries, update, reload, notify }: { enquiries: Enqu
     <div className="enquiry-top">
      <div className="enquiry-product-meta">
       <span className="product-pill">{enq.productId} · {enq.productName}</span>
+      {enq.source && <span className="source-pill"><Globe size={11} /> {enq.source}</span>}
       <span className="enquiry-time">{formatTime(enq.at)}</span>
      </div>
      <div className="action-row">
